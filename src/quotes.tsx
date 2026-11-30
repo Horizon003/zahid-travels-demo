@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Archive, ArchiveRestore, ArrowLeft, Copy, Download, FileText, MessageCircle, Plus, Printer, Search, Share2, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, ChevronDown, Copy, Download, FileText, MessageCircle, Plus, Printer, Search, Share2, Trash2 } from 'lucide-react'
 import { dateText, demoNotice, money, rooms, type Quote, type Snapshot } from './domain'
 import { quoteText } from './quote-text'
 import { Brand, Dialog, Empty, Heading, Select, Status } from './ui'
@@ -51,13 +51,21 @@ export function QuoteTools({ quote, notify, saved = false }: { quote: Snapshot; 
     catch { notify('PDF could not be downloaded. Please try again or use Print.', true) }
     finally { setBusy(false) }
   }
-  return <div className="quote-tools no-print">
-    <button className={'btn ' + (saved ? 'primary' : 'secondary')} onClick={download} disabled={busy}><Download size={17}/>{busy ? 'Preparing PDF…' : 'Download PDF'}</button>
-    {saved && <a className="btn whatsapp" href={'https://wa.me/?text=' + encodeURIComponent(quoteText(quote))}
-      target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/>Open WhatsApp</a>}
+  const sharingActions = <>
     <button className="btn secondary" onClick={() => window.print()}><Printer size={17}/>Print</button>
     <button className="btn secondary" onClick={copy}><Copy size={17}/>Copy text</button>
     <button className="btn secondary" onClick={share}><Share2 size={17}/>Share</button>
+  </>
+  return <div className="quote-tools no-print">
+    <button className={'btn ' + (saved ? 'primary' : 'secondary')} onClick={download} disabled={busy}><Download size={17}/>{busy ? 'Preparing PDF…' : 'Download PDF'}</button>
+    {saved ? <>
+      <a className="btn whatsapp" href={'https://wa.me/?text=' + encodeURIComponent(quoteText(quote))}
+        target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/>Open WhatsApp</a>
+      <details className="field-disclosure quote-extra">
+        <summary>More sharing options <ChevronDown size={16}/></summary>
+        <div className="disclosure-body button-row">{sharingActions}</div>
+      </details>
+    </> : sharingActions}
     {manual && <Dialog title="Copy quotation text" close={() => setManual(false)}>
       <div className="dialog-body form-stack"><p>Copy the selected text and paste it into your preferred app.</p>
         <textarea aria-label="Quotation text" readOnly value={quoteText(quote)} rows={9} autoFocus onFocus={e => e.currentTarget.select()}/></div>
@@ -136,7 +144,7 @@ export function SavedQuote({ quotes, commit, ask, duplicate, notify }: HistoryPr
   const q = quotes.find(item => item.id === id)
   if (!q) return <><Heading title="Quotation not found">Find another quotation in your local history.</Heading><Link className="btn secondary" to="/quotes">Browse quotations</Link></>
   return <div className="saved-quote">
-    <Link className="text-link back-link no-print" to="/quotes"><ArrowLeft size={17}/>Back to quotations</Link>
+    <Link className="text-link back-link no-print" to="/quotes"><ArrowLeft size={17}/>Back to saved quotes</Link>
     <Heading title={q.id} action={<Status active={q.status === 'Saved'} labels={['Saved', 'Archived']}/>}>
       {q.snapshot.customer} · {q.snapshot.totalNights} nights · Issued {dateText(q.snapshot.created.slice(0, 10))}
     </Heading>

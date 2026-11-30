@@ -511,3 +511,9 @@ textarea { display: block; resize: vertical }
 @media (max-width: 350px) {
   .draft-save-status svg { display: none }
 }
+.quote-extra { background: var(--surface) }
+.quote-reference h2 { white-space: nowrap }
+@media (max-width: 490px) {
+  .quote-extra { width: 100% }
+  .quote-reference h2 { font-size: 23px }
+}

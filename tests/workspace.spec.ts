@@ -66,6 +66,7 @@ test('desktop keeps a draft stable across catalog edits and saves an immutable, 
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('UMR-0004.pdf')
   await download.saveAs(testInfo.outputPath('sample-quotation.pdf'))
+  await page.getByText('More sharing options', { exact: true }).click()
   await page.getByRole('button', { name: 'Copy text' }).click()
   const copy = await page.evaluate(() => navigator.clipboard.readText())
   expect(copy).toContain('PKR 303,465.33')
