@@ -517,3 +517,103 @@ textarea { display: block; resize: vertical }
   .quote-extra { width: 100% }
   .quote-reference h2 { font-size: 23px }
 }
+
+/* Office access and billing */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.splash { animation-duration: 1.85s }
+.login-page {
+  max-width: 1100px; min-height: min(630px, calc(100dvh - 64px)); padding: 0; margin: 32px auto;
+  overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 16px 56px #103e3512; background: white;
+}
+.login-brand { display: flex; flex-direction: column; justify-content: space-between; padding: 37px; background: var(--brand); color: #fff; overflow: hidden; position: relative; isolation: isolate }
+.login-brand > div:last-child { padding-bottom: 45px; z-index: 1 }
+.login-brand h2 { font-size: clamp(36px, 5vw, 62px); letter-spacing: -.055em }
+.login-brand p { max-width: 30ch; color: #d6ebe2; margin-top: 13px }
+.login-arch {
+  position: absolute; z-index: -1; border: 1px solid #c59b5460; border-radius: 50% 50% 0 0;
+  width: 60%; height: 62%; right: -10%; bottom: -20%; box-shadow: 0 0 0 26px #c59b5415, 0 0 0 52px #c59b540b;
+}
+.login-content { padding: 40px clamp(24px, 4vw, 56px); display: flex; flex-direction: column; justify-content: center; gap: 18px; min-width: 0 }
+.login-content .demo-badge { align-self: flex-start }
+.login-content h1 { font-size: clamp(25px, 3vw, 34px) }
+.login-roles { display: grid; gap: 10px }
+.login-roles .preset { grid-template-columns: auto minmax(0, 1fr); min-height: 67px }
+.login-note { color: var(--muted); font-size: .86rem }
+.login-mobile-brand { display: none }
+.signed-in-name, .drawer-actor { font-weight: 650; font-size: .88rem; color: var(--brand) }
+.drawer-actor { padding: 10px 15px 0 }
+.employee-recent { grid-template-columns: minmax(0, 1fr) }
+.office-overview { display: grid; gap: 12px; margin: 20px 0 }
+.office-heading, .accept-quote { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.office-heading p, .accept-quote p { margin-top: 4px; color: var(--muted) }
+.office-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+.office-metric { display: flex; gap: 11px; align-items: center; min-height: 82px; padding: 13px; color: var(--brand) }
+.office-metric svg { color: var(--primary) }
+.office-metric strong { display: block; font-size: 1.15rem; margin-top: 2px }
+a.office-metric:hover { border-color: var(--primary); background: var(--soft) }
+.orders-chart { min-width: 0; overflow: hidden }
+.order-bars {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(36px, 1fr); align-items: end; gap: 8px;
+  margin: 0; padding: 0 16px 13px; overflow: auto; list-style: none;
+}
+.order-bars li { display: grid; gap: 4px; text-align: center; font-size: .8rem; min-width: 0; color: var(--muted) }
+.order-bars li strong { font-weight: 690; color: var(--brand) }
+.chart-track { height: 65px; max-width: 66px; width: 100%; margin: auto; background: #eff5f1; border-radius: 6px 6px 3px 3px; display: flex; align-items: end }
+.chart-track i { background: var(--primary); width: 100%; border-radius: 5px 5px 2px 2px; min-height: 2px }
+.accept-quote { border-left: 4px solid var(--primary); padding: 17px }
+.accept-quote .btn { flex-shrink: 0 }
+.billing-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start }
+.bill-choices { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 8px }
+.bill-choice {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 10px;
+  border: 1px solid var(--input); border-radius: 9px; padding: 11px; cursor: pointer; min-width: 0;
+}
+.bill-choice:has(input:checked) { border-color: var(--primary); background: var(--soft); color: var(--brand) }
+.bill-choice:focus-within { outline: 2px solid var(--focus); outline-offset: 2px }
+.bill-choice strong, .bill-choice small { display: block }
+.bill-choice small { color: var(--muted) }
+.bill-choice input[type="radio"] { min-height: 0; width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--primary) }
+.bill-choice > strong { text-align: right; font-size: .89rem }
+.receipt-totals { display: grid; gap: 7px }
+.receipt-totals > div, .receipt-payments > div { display: flex; gap: 9px; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border) }
+.receipt-totals > div:last-child { border: 0; border-radius: 6px; background: var(--soft); color: var(--brand); font-weight: 690 }
+.receipt-totals dd { text-align: right; font-weight: 650; overflow-wrap: anywhere }
+.receipt-travel { display: grid; gap: 4px; padding: 11px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); font-size: .88rem }
+.receipt-travel strong { color: var(--ink) }
+.receipt-payments { margin-top: 17px; font-size: .86rem }
+.table-customer { display: block; color: var(--muted); font-size: .85rem }
+.report-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 14px 0 }
+.fx-panel { margin-block: 18px }
+.fx-panel .section-heading { padding: 0 }
+.fx-values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+.fx-values small, .fx-values strong, .staff-row small { display: block }
+.fx-values small, .staff-row small { color: var(--muted) }
+.staff-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 13px; border-bottom: 1px solid var(--border) }
+.staff-row:last-child { border-bottom: 0 }
+@media (max-width: 1199px) {
+  .login-page { margin-inline: 24px }
+}
+@media (max-width: 850px) {
+  .office-metrics, .fx-values { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .billing-layout { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 767px) {
+  .login-page { display: block; margin: 12px; min-height: calc(100dvh - 24px); border-radius: 13px }
+  .login-brand { display: none }
+  .login-mobile-brand { display: block; margin-bottom: 12px }
+  .login-content { padding: 30px 19px }
+  .signed-in-name { display: none }
+  .office-heading, .accept-quote { align-items: flex-start; flex-direction: column }
+  .office-metric { padding: 10px; min-height: 66px; gap: 7px; font-size: .86rem }
+  .office-metric strong { font-size: 1.05rem }
+  .office-metric svg { width: 16px }
+  .office-heading .btn, .accept-quote .btn { width: 100% }
+  .top-tools > .icon-btn { width: 40px; flex-basis: 40px }
+  .fx-panel .section-heading { align-items: flex-start; flex-direction: column }
+}
+@media (max-width: 425px) {
+  .report-metrics { grid-template-columns: minmax(0, 1fr) }
+  .order-bars { gap: 5px; padding-inline: 9px; grid-auto-columns: minmax(36px, 1fr) }
+  .order-bars li { font-size: .72rem }
+}

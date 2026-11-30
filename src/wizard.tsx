@@ -15,11 +15,13 @@ import { QuoteSheet, QuoteTools } from './quotes'
 import { RoundingSelect, roundingLabels } from './settings'
 import type { Ask, Commit, Notify } from './app'
 import { PackagePresets } from './presets'
+import { packageChoices } from './office'
+import { applyStaffRates } from './repository'
 
 const steps = [
   { name: 'Hotels', icon: Building2, title: 'Select your hotels', help: 'Set the arrival date and choose a hotel for each city. Enter 0 nights to skip a city.', next: 'Continue to flights & visa' },
   { name: 'Flights', icon: Ticket, title: 'Check flights and visa', help: 'Enter the number of travellers and choose what the customer wants included.', next: 'Calculate prices' },
-  { name: 'Prices', icon: Calculator, title: 'Compare package prices', help: 'Each card shows the price per traveller. All four room choices will appear on the quote.', next: 'Review quotation' },
+  { name: 'Prices', icon: Calculator, title: 'Compare package prices', help: 'Each card shows the price per traveller. All room choices will appear on the quote.', next: 'Review quotation' },
   { name: 'Quote', icon: FileText, title: 'Review customer quotation', help: 'Check the customer name, dates and prices. Save the quote to download or share it.', next: 'Save quotation' }
 ]
 
@@ -98,7 +100,7 @@ function HotelSearch({ label, hotels, value, onValue, error }: {
   </Field>
 }
 
-function HotelsStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Errors }) {
+function HotelsStep({ d, patch, errors, admin }: { d: Draft; patch: Patch; errors: Errors; admin: boolean }) {
   const updateStay = (index: number, change: Partial<Stay>) => patch({
     stays: d.stays.map((s, i) => i === index ? { ...s, ...change } : s) as Draft['stays']
   })
@@ -126,14 +128,14 @@ function HotelsStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Erro
         {hotel && !nightsZero && <>
           <div className="stay-info"><span><MapPin size={16}/>{hotel.location || 'Location not provided'}</span><span>{hotel.distance} m</span><span>{hotel.category}</span>{hotel.shuttle && <span>Shuttle available</span>}</div>
           {missingRate && <div tabIndex={-1} data-error-focus={errors['rate' + i] ? true : undefined}>
-            <Notice kind="warning">No single rate covers this stay. Change dates or enter a manual demo rate.</Notice>
+            <Notice kind="warning">No single rate covers this stay. {admin ? 'Change dates or enter a manual demo rate.' : 'Choose a different hotel or ask Admin to update the approved rate.'}</Notice>
           </div>}
-          <details className="field-disclosure" open={stay.override}>
+          {admin && <details className="field-disclosure" open={stay.override}>
             <summary>Hotel rate details <ChevronDown size={16}/></summary>
             <div className="disclosure-body">
               {amounts?.every(v => amount(v)) && <div className="stay-rates">
                 <span>{stay.override ? 'Manual demo rates' : 'Catalog rates'} · SAR per night</span>
-                <div className="rate-inline">{rooms.map((r, j) => <span key={r}><small>{r} / {j ? 'room' : 'bed'}</small><strong>{money(amounts[j])}</strong></span>)}</div>
+                <div className="rate-inline">{rooms.map((r, j) => <span key={r}><small>{r} / {j ? 'room' : 'bed'}</small><strong>{money(amounts[j])}</strong></span>)}<span><small>Single / room</small><strong>{money(stay.override ? amounts[3] : rate?.single || amounts[3])}</strong></span></div>
               </div>}
               <Checkbox label="Use a manual demo rate" checked={stay.override} onValue={override => updateStay(i, { override, amounts: rate?.amounts ?? stay.amounts })}/>
               {stay.override && <div className="override form-stack">
@@ -146,7 +148,7 @@ function HotelsStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Erro
                   }}/>)}</div>
               </div>}
             </div>
-          </details>
+          </details>}
         </>}
       </section>
     })}
@@ -157,14 +159,14 @@ function ServiceSelect({ label, kind, draft, value, set, error }: {
   label: string; kind: Kind; draft: Draft; value: string; set: (v: string) => void; error?: string
 }) {
   return <Select label={label} value={value} onValue={set} error={error}>
-    <option value="">{kind === 'Airline' ? 'Choose an airline' : kind === 'Visa' ? 'No visa' : 'No BRNs'}</option>
+    <option value="">{kind === 'Airline' ? 'Choose an airline' : kind === 'Visa' ? 'No visa' : kind === 'Transport' ? 'No transport' : 'No BRNs'}</option>
     {value && !serviceFor(draft, kind) && <option value={value} disabled>Previously selected service is unavailable</option>}
     {draft.catalog.filter(s => s.kind === kind && s.active).map(s => <option value={s.id} key={s.id}>
       {s.name} · {s.currency} {money(s.amount)} / {s.basis}
     </option>)}
   </Select>
 }
-function ServicesStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Errors }) {
+function ServicesStep({ d, patch, errors, admin }: { d: Draft; patch: Patch; errors: Errors; admin: boolean }) {
   const [ticketEdit, setTicketEdit] = useState<string | null>(null)
   const ticket = ticketValue(d)
   const displayTicket = ticketEdit ?? ((d.ticketManual && !amount(ticket)) || !ticket ? ticket : money(ticket))
@@ -177,28 +179,30 @@ function ServicesStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Er
       </div>
     </section>
     <section className="panel form-panel">
-      <div className="panel-title"><span className="tile-icon"><Ticket size={19}/></span><div><h3>Flights and visa</h3><p>Choose saved charges or leave out anything the customer already has.</p></div></div>
+      <div className="panel-title"><span className="tile-icon"><Ticket size={19}/></span><div><h3>Flights, visa and transport</h3><p>Choose approved services or leave out anything the customer already has.</p></div></div>
       <div className="form-grid">
         <ServiceSelect label="Visa option" kind="Visa" draft={d} value={d.visaId} set={visaId => patch({ visaId })} error={errors.visa}/>
         <ServiceSelect label="Hotel BRN charge" kind="BRNs" draft={d} value={d.brnId} set={brnId => patch({ brnId })} error={errors.brns}/>
       </div>
+      <ServiceSelect label="Transport" kind="Transport" draft={d} value={d.transportId ?? ''} set={transportId => patch({ transportId })} error={errors.transport}/>
       <Checkbox label="Leave flights out of this quote" checked={d.noTicket} onValue={noTicket => patch({ noTicket, ticketConfirmed: '' })}/>
       {!d.noTicket && <>
         <div className="form-grid">
           <ServiceSelect label="Airline" kind="Airline" draft={d} value={d.airlineId} set={airlineId => patch({ airlineId, ticketManual: false, ticket: '', ticketConfirmed: '' })} error={errors.airline}/>
-          <Input label="Ticket price per person" prefix="PKR" inputMode="decimal" value={displayTicket} onFocus={e => setTicketEdit(e.currentTarget.value)} onBlur={() => setTicketEdit(null)}
+          {admin ? <Input label="Ticket price per person" prefix="PKR" inputMode="decimal" value={displayTicket} onFocus={e => setTicketEdit(e.currentTarget.value)} onBlur={() => setTicketEdit(null)}
             onValue={v => {
               setTicketEdit(v)
               patch({ ticket: v.replace(/,/g, ''), ticketManual: true, ticketConfirmed: '' })
             }} error={errors.ticket}
             hint={d.ticketManual ? 'Manual price override' : 'Calculated from the selected airline rate'}/>
+          : <div className="computed-date"><span>Approved ticket price per person</span><strong>{ticket ? 'PKR ' + money(ticket) : 'Choose an airline'}</strong></div>}
         </div>
-        {d.ticketManual && <button className="text-link start" onClick={() => patch({ ticketManual: false, ticket: '', ticketConfirmed: '' })}>Use catalog ticket price</button>}
+        {admin && d.ticketManual && <button className="text-link start" onClick={() => patch({ ticketManual: false, ticket: '', ticketConfirmed: '' })}>Use catalog ticket price</button>}
         {ticketUnusual(d) && <Notice kind="warning">Please check the ticket amount. PKR {money(ticket)} {d.ticketConfirmed === ticket
           ? 'was confirmed for this draft.' : 'is outside the demo range of PKR 30,000 to 500,000 and requires confirmation.'}</Notice>}
       </>}
     </section>
-    <details className="field-disclosure panel pricing-options">
+    {admin && <details className="field-disclosure panel pricing-options">
       <summary><span className="tile-icon"><CircleDollarSign size={18}/></span><span><strong>Exchange rate and extra fees</strong><small>{d.exchange || '—'} PKR per SAR · Optional changes</small></span><ChevronDown size={17}/></summary>
       <div className="disclosure-body form-grid">
         <Input label="Exchange rate (PKR per SAR)" prefix="PKR" value={d.exchange} onValue={exchange => patch({ exchange, ticketConfirmed: '' })} error={errors.exchange} inputMode="decimal"/>
@@ -206,11 +210,11 @@ function ServicesStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Er
         <Select label="Fee basis" value={d.extraBasis} onValue={v => patch({ extraBasis: v as Draft['extraBasis'] })}><option value="person">Per person</option><option value="group">Per group</option></Select>
         <Input label="Internal margin per person" prefix="PKR" value={d.margin} onValue={margin => patch({ margin })} error={errors.margin} inputMode="decimal"/>
       </div>
-    </details>
+    </details>}
   </>
 }
 
-function Summary({ d, prices }: { d: Draft; prices: Price[] | null }) {
+function Summary({ d, prices, admin }: { d: Draft; prices: Price[] | null; admin: boolean }) {
   const duration = totalNights(d)
   const validRate = amount(d.exchange, .000001, 1_000_000)
   const [expanded] = useState(() => matchMedia('(min-width: 851px)').matches)
@@ -224,32 +228,32 @@ function Summary({ d, prices }: { d: Draft; prices: Price[] | null }) {
           return <div className="summary-place" key={city}><div><strong>{city}</strong><small>{+stay.nights === 0 ? 'No stay' : hotel?.name ?? 'Choose a hotel'}</small></div><span>{/^\d+$/.test(stay.nights) ? stay.nights : '—'} n</span></div>
         })}
         <div className="summary-facts"><span><Users size={16}/>Travellers <strong>{d.pax || '—'}</strong></span>
-          <span><CircleDollarSign size={16}/>1 SAR <strong>{validRate ? d.exchange + ' PKR' : '—'}</strong></span></div>
-        {prices && <div className="summary-prices"><span>Estimates per person</span>{rooms.map((r, i) => <div key={r}><span>{r}</span><strong>PKR {money(prices[i].amount)}</strong></div>)}</div>}
+          {admin && <span><CircleDollarSign size={16}/>1 SAR <strong>{validRate ? d.exchange + ' PKR' : '—'}</strong></span>}</div>
+        {prices && <div className="summary-prices"><span>Estimates per person</span>{packageChoices.map((r, i) => <div key={r}><span>{r}</span><strong>PKR {money(prices[i].amount)}</strong></div>)}</div>}
       </div>
     </details>
   </aside>
 }
 
-function PricesStep({ d, prices, patch, changeStep }: { d: Draft; prices: Price[]; patch: Patch; changeStep: (i: number) => void }) {
+function PricesStep({ d, prices, patch, changeStep, admin }: { d: Draft; prices: Price[]; patch: Patch; changeStep: (i: number) => void; admin: boolean }) {
   const mismatches = rooms.filter((_, i) => +d.pax % occupancy[i])
   return <>
     <div className="price-tools"><p><strong>{totalNights(d)} nights</strong> · {d.pax} travellers · {d.noTicket ? 'Flights excluded' : 'Flights included'}</p>
       <div className="price-edits"><button className="text-link" onClick={() => changeStep(0)}>Edit hotels</button><button className="text-link" onClick={() => changeStep(1)}>Edit flights & visa</button></div></div>
     <div className="price-grid" aria-live="polite">
-      {rooms.map((room, i) => <section className="price-card panel" key={room}>
+      {packageChoices.map((room, i) => <section className="price-card panel" key={room}>
         <div className="price-category"><span className="tile-icon"><BedDouble size={18}/></span><h3>{room}</h3></div>
-        <p className="room-note">{i === 0 ? '1 bed in a shared room' : occupancy[i] + ' people per room'}</p>
+        <p className="room-note">{i === 0 ? '1 bed in a shared room' : i === 4 ? 'Private room for one traveller' : occupancy[i] + ' people per room'}</p>
         <div className="price-value"><small>PKR</small>{money(prices[i].amount)}</div><p>Per person</p>
         <div className="group-price"><span>Group estimate</span><strong>PKR {money(prices[i].group)}</strong></div>
       </section>)}
     </div>
     {mismatches.length > 0 && <Notice kind="warning">Your group will not fill {mismatches.join(', ')} rooms evenly. Check the room arrangement before confirming a booking.</Notice>}
-    <details className="field-disclosure panel pricing-options">
+    {admin && <details className="field-disclosure panel pricing-options">
       <summary><span className="tile-icon"><Calculator size={18}/></span><span><strong>Calculation details</strong><small>{d.exchange} PKR/SAR · {roundingLabels[d.rounding]}</small></span><ChevronDown size={17}/></summary>
       <div className="disclosure-body form-stack">
         <RoundingSelect value={d.rounding} change={rounding => patch({ rounding })}/>
-        <div className="breakdowns">{rooms.map((r, i) => <details key={r}><summary>{r} breakdown <ChevronDown size={16}/></summary>
+        <div className="breakdowns">{packageChoices.map((r, i) => <details key={r}><summary>{r} breakdown <ChevronDown size={16}/></summary>
           <dl>{cities.map((c, j) => <div key={c}><dt>{c} accommodation per person</dt><dd>SAR {money(prices[i].staySAR[j])}</dd></div>)}
             <div><dt>Visa and BRN charges billed in SAR</dt><dd>SAR {money(prices[i].serviceSAR)}</dd></div>
             <div><dt>SAR conversion applied</dt><dd>{d.exchange} PKR/SAR</dd></div>
@@ -258,12 +262,12 @@ function PricesStep({ d, prices, patch, changeStep }: { d: Draft; prices: Price[
             <div><dt>Internal margin per person</dt><dd>PKR {money(prices[i].margin)}</dd></div></dl>
         </details>)}</div>
       </div>
-    </details>
+    </details>}
   </>
 }
 
-export function Wizard({ data, commit, ask, notify, start, template, fresh, storageWarning }: {
-  data: State; commit: Commit; ask: Ask; notify: Notify; start: () => void; template: (nights: number) => void; fresh: () => void; storageWarning: boolean
+export function Wizard({ data, commit, ask, notify, start, template, fresh, storageWarning, admin }: {
+  data: State; commit: Commit; ask: Ask; notify: Notify; start: () => void; template: (nights: number) => void; fresh: () => void; storageWarning: boolean; admin: boolean
 }) {
   const navigate = useNavigate()
   const [attempt, setAttempt] = useState(false)
@@ -277,7 +281,7 @@ export function Wizard({ data, commit, ask, notify, start, template, fresh, stor
   </>
   const hotelErrors = validateHotels(d)
   const serviceErrors = validateServices(d)
-  const prices = calculate(d)
+  const prices = calculate(d, true)
   const preview = d.step === 3 ? snapshot(d, quoteId(data.nextQuote), issued) : null
   const patch: Patch = v => commit(s => ({ ...s, draft: { ...s.draft!, ...v } }))
   const go = (step: number, fields: Partial<Draft> = {}) => {
@@ -319,8 +323,8 @@ export function Wizard({ data, commit, ask, notify, start, template, fresh, stor
     navigate('/quotes/' + q.id)
   }
   const refresh = () => ask({
-    title: 'Refresh catalog rates?', body: 'Load current hotel and service records, plus the default exchange rate, margin and rounding. Manual hotel and ticket overrides will be kept.',
-    label: 'Refresh rates', action: () => { commit(s => ({ ...s, draft: refreshDraft(s.draft!, s) }), 'Draft rates refreshed.'); setAttempt(false) }
+    title: 'Refresh catalog rates?', body: admin ? 'Load current hotel and service rates. Manual overrides will be kept.' : 'Refresh this draft with current rates approved by Admin.',
+    label: 'Refresh rates', action: () => { commit(s => ({ ...s, draft: admin ? refreshDraft(s.draft!, s) : applyStaffRates(s.draft!, s) }), 'Draft rates refreshed.'); setAttempt(false) }
   })
   const draftAction = <details className="draft-options no-print">
     <summary className="btn secondary"><Ellipsis size={17}/>Draft options</summary>
@@ -343,9 +347,9 @@ export function Wizard({ data, commit, ask, notify, start, template, fresh, stor
     <div className="step-heading"><span className="eyebrow">STEP {d.step + 1} OF 4</span><h2 id="step-title" tabIndex={-1}>{steps[d.step].title}</h2><p>{steps[d.step].help}</p></div>
     <div className={'wizard-layout' + (d.step >= 2 ? ' full-step' : '')}>
       <div className="wizard-content">
-        {d.step === 0 && <HotelsStep d={d} patch={patch} errors={attempt ? hotelErrors : {}}/>}
-        {d.step === 1 && <ServicesStep d={d} patch={patch} errors={attempt ? serviceErrors : {}}/>}
-        {d.step === 2 && prices && <PricesStep d={d} prices={prices} patch={patch} changeStep={go}/>}
+        {d.step === 0 && <HotelsStep d={d} patch={patch} errors={attempt ? hotelErrors : {}} admin={admin}/>}
+        {d.step === 1 && <ServicesStep d={d} patch={patch} errors={attempt ? serviceErrors : {}} admin={admin}/>}
+        {d.step === 2 && prices && <PricesStep d={d} prices={prices} patch={patch} changeStep={go} admin={admin}/>}
         {d.step >= 2 && !prices && <Notice kind="error">Review the hotel and service inputs before continuing.</Notice>}
         {d.step === 3 && preview && <>
           <section className="panel form-panel no-print">
@@ -365,7 +369,7 @@ export function Wizard({ data, commit, ask, notify, start, template, fresh, stor
           <QuoteSheet quote={preview}/>
         </>}
       </div>
-      {d.step < 2 && <Summary d={d} prices={prices}/>}
+      {d.step < 2 && <Summary d={d} prices={prices} admin={admin}/>}
     </div>
     <div className="wizard-actions no-print">
       <div className="button-row">

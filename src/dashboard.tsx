@@ -5,6 +5,8 @@ import {
 import { dateText, money, today, type State } from './domain'
 import { Empty, Heading, Status } from './ui'
 import { PackagePresets } from './presets'
+import { OrderOverview } from './orders'
+import type { Staff } from './office'
 
 function JourneyMotif() {
   return <svg className="journey-motif" viewBox="0 0 510 278" fill="none" aria-hidden="true">
@@ -25,8 +27,8 @@ function JourneyMotif() {
   </svg>
 }
 
-export function Dashboard({ data, start, sample, template, tour }:
-  { data: State; start: () => void; sample: () => void; template: (nights: number) => void; tour: () => void }) {
+export function Dashboard({ data, actor, start, sample, template, tour }:
+  { data: State; actor: Staff; start: () => void; sample: () => void; template: (nights: number) => void; tour: () => void }) {
   const saved = data.quotes.filter(q => q.status === 'Saved')
   const stats = [
     { name: 'Makkah hotels', value: data.hotels.filter(h => h.active && h.city === 'Makkah').length, icon: Building2, sub: 'Active hotel records', to: '/hotels?city=Makkah' },
@@ -36,17 +38,17 @@ export function Dashboard({ data, start, sample, template, tour }:
   ]
   const quick = [
     { title: 'Manage hotel rates', sub: 'Makkah and Madinah records', icon: Building2, to: '/hotels' },
-    { title: 'Manage visa & tickets', sub: 'Visa, BRNs and airline charges', icon: Ticket, to: '/services' },
+    { title: 'Manage service rates', sub: 'Flights, visa, BRNs and transport', icon: Ticket, to: '/services' },
     { title: 'Review exchange rate', sub: 'Currency and pricing defaults', icon: ArrowDownUp, to: '/settings' }
   ]
   return <div className="dashboard">
-    <Heading title="Dashboard" action={<div className="today"><CalendarDays size={16}/>{dateText(today())}</div>}>Your Umrah package workspace.</Heading>
+    <Heading title="Dashboard" action={<div className="today"><CalendarDays size={16}/>{dateText(today())}</div>}>Welcome, {actor.name}. Create a quote or open an order.</Heading>
     <section className="hero" data-enter>
       <JourneyMotif/>
       <div className="hero-body">
         <div className="hero-label"><Compass size={15}/> UMRAH PACKAGE BUILDER</div>
         <h2>Create an Umrah quote</h2>
-        <p>Choose hotels and flights, compare room prices, then save a quote you can send to your customer.</p>
+        <p>Choose hotels and flights, compare room prices, then turn the customer’s choice into a bill.</p>
         <div className="hero-actions">
           <button className="btn hero-primary" onClick={start}><Plus size={18}/>{data.draft ? 'Resume quote' : 'Create quote'}</button>
           <button className="btn hero-secondary" onClick={sample}><Play size={15}/>Try the sample package</button>
@@ -54,7 +56,8 @@ export function Dashboard({ data, start, sample, template, tour }:
       </div>
     </section>
     <PackagePresets onChoose={template}/>
-    <div className="dashboard-lower">
+    <OrderOverview orders={data.orders ?? []}/>
+    <div className={actor.role === 'admin' ? 'dashboard-lower' : 'dashboard-lower employee-recent'}>
       <section className="panel recent">
         <header className="section-heading"><div><h2>Recent quotes</h2><p>Open a quote to download it or reuse its details.</p></div><Link className="text-link" to="/quotes">View all<ChevronRight size={15}/></Link></header>
         {saved.length ? <div className="recent-table">
@@ -68,21 +71,21 @@ export function Dashboard({ data, start, sample, template, tour }:
           )}
         </div> : <Empty title="No saved quotations">Your saved packages will appear here.</Empty>}
       </section>
-      <section className="panel quick">
+      {actor.role === 'admin' && <section className="panel quick">
         <header className="section-heading"><div><h2>Rate settings</h2></div></header>
         {quick.map(({ title, sub, icon: Icon, to }) => <Link className="quick-row" to={to} key={to}>
           <span className="quick-icon"><Icon size={18}/></span><span><strong>{title}</strong><small>{sub}</small></span><ChevronRight size={17}/>
         </Link>)}
-      </section>
+      </section>}
     </div>
-    <div className="stats" aria-label="Workspace overview">
+    {actor.role === 'admin' && <div className="stats" aria-label="Workspace overview">
       {stats.map(({ name, value, unit, icon: Icon, sub, to }, i) =>
         <Link to={to} className="stat panel" key={name}>
           <div className="stat-top"><span className={'tile-icon tone-' + i}><Icon size={20}/></span><ArrowRight size={16} className="stat-arrow"/></div>
           <div className="stat-name">{name}</div><div className="stat-value">{value}{unit && <small>{unit}</small>}</div><div className="stat-sub">{sub}</div>
         </Link>
       )}
-    </div>
+    </div>}
     <footer className="workspace-footer"><span>Sample rates are for illustration only.</span><button className="text-link" onClick={tour}>Sample walkthrough</button></footer>
   </div>
 }

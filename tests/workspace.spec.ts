@@ -21,6 +21,10 @@ async function prices(page: Page) {
   await expect(page.getByRole('heading', { name: 'Compare package prices' })).toBeVisible()
 }
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('zahid-office-session', 'admin'))
+})
+
 test('desktop keeps a draft stable across catalog edits and saves an immutable, downloadable quote', async ({ page, context }, testInfo) => {
   const errors = consoleErrors(page)
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])

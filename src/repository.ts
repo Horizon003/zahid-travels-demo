@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { packageChoices } from './office'
 import {
   amount, cities, dateValid, hotelErrors, integer, kinds, snapshot, uid,
   type Draft, type Hotel, type Quote, type Service, type Settings, type State
@@ -54,6 +55,7 @@ export function seed(): State {
       service('brn-1', 'BRNs', 'Standard BRN (demo)', 132, 'SAR'),
       service('brn-2', 'BRNs', 'BRN coordination (Sample)', 560, 'SAR', 'group'),
       service('brn-3', 'BRNs', 'BRN paperwork (Sample)', 12000, 'PKR'),
+      service('transport-1', 'Transport', 'Airport and city transfers (Sample)', 500, 'SAR', 'group'),
       service('air-1', 'Airline', 'Saudi Airline', 175000, 'PKR'),
       service('air-2', 'Airline', 'Crescent Air (Sample)', 188000, 'PKR'),
       service('air-3', 'Airline', 'Oasis Airways (Sample)', 2150, 'SAR')
@@ -97,7 +99,7 @@ const basis = z.enum(['person', 'group'])
 const validAmount = s.refine(v => amount(v))
 const hotelSchema = z.object({
   id: s, city: citySchema, name: s, location: s, distance: s, category: s, shuttle: b, active: b,
-  rates: z.array(z.object({ id: s, from: s, to: s, amounts: four }))
+  rates: z.array(z.object({ id: s, from: s, to: s, amounts: four, single: s.optional() }))
 }).refine(h => !Object.keys(hotelErrors(h)).length)
 const serviceSchema = z.object({
   id: s, kind: z.enum(kinds), name: s, currency: z.enum(['SAR', 'PKR']), basis, amount: validAmount, active: b
@@ -109,7 +111,7 @@ const settingsSchema = z.object({
 const staySchema = z.object({ hotelId: s, nights: s, override: b, amounts: four, reason: s })
 const draftSchema = z.object({
   id: s, step: n.min(0).max(3), reached: n.min(0).max(3), arrival: s, stays: z.tuple([staySchema, staySchema]),
-  hotels: z.array(hotelSchema), catalog: z.array(serviceSchema), visaId: s, brnId: s, airlineId: s, pax: s,
+  hotels: z.array(hotelSchema), catalog: z.array(serviceSchema), visaId: s, brnId: s, airlineId: s, transportId: s.optional(), pax: s,
   ticket: s, ticketManual: b, noTicket: b, ticketConfirmed: s, exchange: s, margin: s, extras: s, extraBasis: basis,
   rounding, settings: settingsSchema, customer: s, inclusions: s, exclusions: s, duplicatedFrom: s.optional()
 })
@@ -119,15 +121,24 @@ const price = z.object({
   pkrExtras: priceAmount, ticketPKR: priceAmount, margin: priceAmount
 })
 const snap = z.object({
-  id: s, created: s.refine(v => dateValid(v.slice(0, 10))), draft: draftSchema, prices: z.array(price).length(4),
+  id: s, created: s.refine(v => dateValid(v.slice(0, 10))), draft: draftSchema, prices: z.array(price).length(4), single: price.optional(),
   customer: s, checkout: s, totalNights: n, hotels: z.array(z.object({
     city: citySchema, name: s, distance: s, nights: s, from: s, to: s
   })), airline: s, includes: z.array(s), excludes: z.array(s), validUntil: s
 })
+const actorSchema = z.object({ id: s, name: s })
+const orderSchema = z.object({
+  id: s, created: s, billedBy: actorSchema, quote: snap, choice: z.enum(packageChoices), unitPrice: priceAmount, total: priceAmount,
+  payments: z.array(z.object({ id: s, amount: priceAmount, at: s, by: actorSchema, kind: z.enum(['advance', 'payment']) }))
+})
+const feedSchema = z.object({ rate: validAmount, date: s, source: s, fetched: s })
 const stateSchema = z.object({
   version: z.literal(1), nextQuote: n.positive(), draft: draftSchema.nullable(), settings: settingsSchema,
   hotels: z.array(hotelSchema), services: z.array(serviceSchema),
-  quotes: z.array(z.object({ id: s, status: z.enum(['Saved', 'Archived']), snapshot: snap, version: z.literal(1) }))
+  quotes: z.array(z.object({ id: s, status: z.enum(['Saved', 'Archived']), snapshot: snap, version: z.literal(1) })),
+  staff: z.array(actorSchema.extend({ role: z.enum(['admin', 'employee']), pinHash: s.optional() })).optional(),
+  orders: z.array(orderSchema).optional(), nextOrder: n.positive().optional(),
+  drafts: z.record(s, draftSchema.nullable()).optional(), rateFeed: feedSchema.optional(), autoRate: b.optional()
 })
 
 export interface Repository {
@@ -141,7 +152,13 @@ export function localRepository(storage: () => Pick<Storage, 'getItem' | 'setIte
         const stored = storage().getItem(storageKey)
         if (!stored) return { state: seed(), warning: '' }
         const saved = stateSchema.safeParse(JSON.parse(stored))
-        if (saved.success) return { state: saved.data, warning: '' }
+        if (saved.success) {
+          const state = saved.data
+          if (!state.services.some(service => service.kind === 'Transport')) {
+            state.services.push(service('transport-1', 'Transport', 'Airport and city transfers (Sample)', 500, 'SAR', 'group'))
+          }
+          return { state, warning: '' }
+        }
       } catch {
         return { state: seed(), warning: 'Local data could not be read. Sample records are available for this session.' }
       }
@@ -151,5 +168,14 @@ export function localRepository(storage: () => Pick<Storage, 'getItem' | 'setIte
       try { storage().setItem(storageKey, JSON.stringify(state)); return true }
       catch { return false }
     }
+  }
+}
+
+
+export function applyStaffRates(draft: Draft, state: State): Draft {
+  const approved = refreshDraft(draft, state)
+  return {
+    ...approved, ticket: '', ticketManual: false, extras: '0', extraBasis: 'person',
+    stays: draft.stays.map(stay => ({ ...stay, override: false, reason: '', amounts: ['', '', '', ''] })) as Draft['stays']
   }
 }

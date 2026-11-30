@@ -1,8 +1,9 @@
 import Decimal from 'decimal.js'
+import type { Order, RateFeed, Staff } from './office'
 
 export const cities = ['Makkah', 'Madinah'] as const
 export const rooms = ['Sharing', 'Quad', 'Triple', 'Double'] as const
-export const kinds = ['Visa', 'BRNs', 'Airline'] as const
+export const kinds = ['Visa', 'BRNs', 'Airline', 'Transport'] as const
 export const occupancy = [1, 4, 3, 2] as const
 export const demoNotice = 'DEMO QUOTATION — NOT VALID FOR BOOKING'
 export type City = typeof cities[number]
@@ -11,7 +12,7 @@ export type RoomValues = [string, string, string, string]
 export type Currency = 'SAR' | 'PKR'
 export type Basis = 'person' | 'group'
 export type Rounding = 'exact' | 'rupee' | '100' | '500'
-export type Rate = { id: string; from: string; to: string; amounts: RoomValues }
+export type Rate = { id: string; from: string; to: string; amounts: RoomValues; single?: string }
 export type Hotel = {
   id: string; city: City; name: string; location: string; distance: string;
   category: string; shuttle: boolean; active: boolean; rates: Rate[]
@@ -25,18 +26,21 @@ export type Settings = {
 export type Stay = { hotelId: string; nights: string; override: boolean; amounts: RoomValues; reason: string }
 export type Draft = {
   id: string; step: number; reached: number; arrival: string; stays: [Stay, Stay]; hotels: Hotel[]; catalog: Service[];
-  visaId: string; brnId: string; airlineId: string; pax: string; ticket: string; ticketManual: boolean; noTicket: boolean;
+  visaId: string; brnId: string; airlineId: string; transportId?: string; pax: string; ticket: string; ticketManual: boolean; noTicket: boolean;
   ticketConfirmed: string; exchange: string; margin: string; extras: string; extraBasis: Basis; rounding: Rounding;
   settings: Settings; customer: string; inclusions: string; exclusions: string; duplicatedFrom?: string
 }
 export type Price = { amount: string; group: string; staySAR: string[]; serviceSAR: string; pkrExtras: string; ticketPKR: string; margin: string }
 export type Snapshot = {
-  id: string; created: string; draft: Draft; prices: Price[]; customer: string; checkout: string; totalNights: number;
+  id: string; created: string; draft: Draft; prices: Price[]; single?: Price; customer: string; checkout: string; totalNights: number;
   hotels: { city: City; name: string; distance: string; nights: string; from: string; to: string }[];
   airline: string; includes: string[]; excludes: string[]; validUntil: string
 }
 export type Quote = { id: string; status: 'Saved' | 'Archived'; snapshot: Snapshot; version: 1 }
-export type State = { version: 1; hotels: Hotel[]; services: Service[]; settings: Settings; draft: Draft | null; quotes: Quote[]; nextQuote: number }
+export type State = { version: 1; hotels: Hotel[]; services: Service[]; settings: Settings; draft: Draft | null; quotes: Quote[]; nextQuote: number;
+  staff?: Staff[]; orders?: Order[]; nextOrder?: number; drafts?: Record<string, Draft | null>;
+  rateFeed?: RateFeed; autoRate?: boolean
+}
 
 const Money = Decimal.clone({ precision: 40 })
 const decimal = (v: string | number) => new Money(v)
@@ -76,7 +80,7 @@ export function stayDetails(d: Draft, index: number) {
   return { stay, hotel, from, to, rate, amounts: stay.override ? stay.amounts : rate?.amounts }
 }
 export const serviceFor = (d: Draft, kind: Kind) => d.catalog.find(s => s.active && s.kind === kind &&
-  s.id === ({ Visa: d.visaId, BRNs: d.brnId, Airline: d.airlineId })[kind])
+  s.id === ({ Visa: d.visaId, BRNs: d.brnId, Airline: d.airlineId, Transport: d.transportId })[kind])
 export const unusual = (s: string) => amount(s) && +s > 0 && (+s < 30000 || +s > 500000)
 const perPerson = (value: string, basis: Basis, pax: string) => decimal(value).div(basis === 'group' ? pax : 1)
 export const airlineTicket = (s: Service, pax: string, exchange: string) => {
@@ -113,6 +117,7 @@ export function validateServices(d: Draft, requireConfirmation = false): Record<
   if (!amount(d.extras)) errors.extras = 'Enter a nonnegative amount.'
   if (d.visaId && !serviceFor(d, 'Visa')) errors.visa = 'Choose a visa or select No visa.'
   if (d.brnId && !serviceFor(d, 'BRNs')) errors.brns = 'Choose a BRN charge or select No BRNs.'
+  if (d.transportId && !serviceFor(d, 'Transport')) errors.transport = 'Choose a transport option or leave it out.'
   if (!d.noTicket) {
     if (!serviceFor(d, 'Airline')) errors.airline = 'Choose an airline or exclude the ticket.'
     const ticket = ticketValue(d)
@@ -125,18 +130,20 @@ export function ticketUnusual(d: Draft) {
   const v = ticketValue(d)
   return !d.noTicket && !!v && (d.ticketManual ? unusual(v) : decimal(v).gt(500000) || decimal(v).lt(30000))
 }
-export function calculate(d: Draft): Price[] | null {
+export function calculate(d: Draft, includeSingle = false): Price[] | null {
   if (Object.keys(validateHotels(d)).length || Object.keys(validateServices(d)).length) return null
-  const services = [serviceFor(d, 'Visa'), serviceFor(d, 'BRNs')].filter(s => s !== undefined)
+  const services = [serviceFor(d, 'Visa'), serviceFor(d, 'BRNs'), serviceFor(d, 'Transport')].filter(s => s !== undefined)
   const sumService = (currency: Currency) => services.filter(s => s.currency === currency)
     .reduce((sum, s) => sum.plus(perPerson(s.amount, s.basis, d.pax)), decimal(0))
   const sar = sumService('SAR')
   const extras = sumService('PKR').plus(perPerson(d.extras, d.extraBasis, d.pax))
   const ticket = decimal(ticketValue(d))
-  return rooms.map((_, i) => {
+  return (includeSingle ? [...occupancy, 1] : occupancy).map((divisor, i) => {
     const stays = cities.map((_, j) => {
-      const { stay, amounts } = stayDetails(d, j)
-      return +stay.nights ? decimal(amounts![i]).mul(stay.nights).div(occupancy[i]) : decimal(0)
+      const { stay, amounts, rate } = stayDetails(d, j)
+      if (!+stay.nights) return decimal(0)
+      const nightly = i === 4 ? (!stay.override && rate?.single ? rate.single : amounts![3]) : amounts![i]
+      return decimal(nightly).mul(stay.nights).div(divisor)
     })
     const raw = stays[0].plus(stays[1]).plus(sar).mul(d.exchange).plus(extras).plus(ticket).plus(d.margin)
     const rounded = d.rounding === 'exact' ? raw.toDecimalPlaces(2) : d.rounding === 'rupee'
@@ -148,7 +155,7 @@ export function calculate(d: Draft): Price[] | null {
   })
 }
 export function snapshot(d: Draft, id: string, created: string): Snapshot | null {
-  const prices = calculate(d)
+  const prices = calculate(d, true)
   if (!prices || Object.keys(validateServices(d, true)).length) return null
   const airline = d.noTicket ? 'Ticket not included' : serviceFor(d, 'Airline')?.name ?? 'Airline ticket'
   const split = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
@@ -157,11 +164,11 @@ export function snapshot(d: Draft, id: string, created: string): Snapshot | null
     return +stay.nights && hotel ? [{ city, name: hotel.name, distance: hotel.distance, nights: stay.nights, from, to }] : []
   })
   return {
-    id, created, draft: structuredClone(d), prices, customer: d.customer.trim() || 'Sample customer',
+    id, created, draft: structuredClone(d), prices: prices.slice(0, 4), single: prices[4], customer: d.customer.trim() || 'Sample customer',
     checkout: addDays(d.arrival, totalNights(d)), totalNights: totalNights(d), hotels, airline,
     includes: ['Accommodation', ...(d.visaId ? ['Visa service'] : []), ...(d.brnId ? ['BRN charges'] : []),
-      ...(!d.noTicket ? ['Airline ticket'] : []), ...split(d.inclusions)],
-    excludes: [...(d.noTicket ? ['Airline ticket'] : []), ...split(d.exclusions)],
+      ...(!d.noTicket ? ['Airline ticket'] : []), ...(d.transportId ? [serviceFor(d, 'Transport')!.name] : []), ...split(d.inclusions)],
+    excludes: [...(d.noTicket ? ['Airline ticket'] : []), ...split(d.exclusions).filter(v => !d.transportId || v.toLowerCase() !== 'ground transfers')],
     validUntil: addDays(created.slice(0, 10), +d.settings.validity)
   }
 }
@@ -173,6 +180,7 @@ export function hotelErrors(h: Hotel): Record<string, string> {
   h.rates.forEach((r, i) => {
     if (!dateValid(r.from) || !dateValid(r.to) || r.from >= r.to) e['range' + i] = 'Set a valid start and a later end date.'
     else if (h.rates.slice(0, i).some(other => r.from < other.to && other.from < r.to)) e['range' + i] = 'This period overlaps another rate period.'
+    if (r.single && !amount(r.single)) e['single' + i] = 'Enter a valid SAR amount.'
     r.amounts.forEach((v, j) => { if (!amount(v)) e['rate' + i + j] = 'Enter a valid SAR amount.' })
   })
   return e

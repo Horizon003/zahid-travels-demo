@@ -1,6 +1,7 @@
-import { dateText, demoNotice, money, rooms, type Snapshot } from './domain'
+import { packagesFor } from './office'
+import { dateText, demoNotice, money, type Snapshot } from './domain'
 
-export const priceRows = (q: Snapshot) => rooms.map((r, i) => [r, 'PKR ' + money(q.prices[i].amount)])
+export const priceRows = (q: Snapshot) => packagesFor(q).map(({ name, price }) => [name, 'PKR ' + money(price.amount)])
 export function quoteText(q: Snapshot) {
   return [
     q.draft.settings.company, demoNotice, `${q.id} · ${q.customer}`,

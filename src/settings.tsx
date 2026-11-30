@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Building2, CircleDollarSign, RotateCcw, Save } from 'lucide-react'
 import { amount, integer, type Rounding, type Settings } from './domain'
 import { seed } from './repository'
@@ -14,7 +14,7 @@ export function RoundingSelect({ value, change }: { value: Rounding; change: (v:
   }</Select>
 }
 
-export function Preferences({ settings, commit, ask }: { settings: Settings; commit: Commit; ask: Ask }) {
+export function Preferences({ settings, commit, ask, ratePanel }: { settings: Settings; commit: Commit; ask: Ask; ratePanel?: ReactNode }) {
   const [form, setForm] = useState(settings)
   const [attempt, setAttempt] = useState(false)
   const set = (patch: Partial<Settings>) => setForm(s => ({ ...s, ...patch }))
@@ -28,7 +28,7 @@ export function Preferences({ settings, commit, ask }: { settings: Settings; com
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (Object.values(errors).some(Boolean)) { setAttempt(true); focusError(); return }
-    commit(s => ({ ...s, settings: { ...form, company: form.company.trim(), email: form.email.trim(), phone: form.phone.trim() } }), 'Workspace settings saved.')
+    commit(s => ({ ...s, autoRate: form.exchange !== s.settings.exchange ? false : s.autoRate, settings: { ...form, company: form.company.trim(), email: form.email.trim(), phone: form.phone.trim() } }), 'Workspace settings saved.')
   }
   return <>
     <Heading title="Settings">Manage company details and defaults for new packages.</Heading>
@@ -48,10 +48,11 @@ export function Preferences({ settings, commit, ask }: { settings: Settings; com
       </section>
       <div className="settings-actions"><button className="btn primary" type="submit"><Save size={17}/>Save settings</button></div>
     </form>
+    {ratePanel}
     <section className="panel reset-panel">
       <div><h2>Reset sample data</h2><p>Restore the original catalog, settings and example quotations.</p></div>
       <button className="btn secondary reset" onClick={() => ask({
-        title: 'Reset the demo?', body: 'All local changes will be removed, including your draft, catalog edits, settings and quotations. The original samples will be restored.',
+        title: 'Reset the demo?', body: 'All local changes will be removed, including drafts, catalog edits, staff accounts, quotations and order payments. The original samples will be restored.',
         label: 'Reset demo', destructive: true, action: () => commit(() => seed(), 'Sample data restored.')
       })}><RotateCcw size={17}/>Reset demo</button>
     </section>

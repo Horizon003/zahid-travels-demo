@@ -25,11 +25,12 @@ function Tabs<T extends string>({ values, selected, onValue, title }: { values: 
     {values.map(v => <button type="button" key={v} aria-pressed={v === selected} onClick={() => onValue(v)}>{v}</button>)}
   </div>
 }
-function RecordActions({ name, active, edit, archive }: { name: string; active: boolean; edit: () => void; archive: () => void }) {
+function RecordActions({ name, active, edit, archive, remove }: { name: string; active: boolean; edit: () => void; archive: () => void; remove?: () => void }) {
   const Icon = active ? Archive : ArchiveRestore
   return <div className="record-actions">
     <button className="btn compact secondary" aria-label={'Edit ' + name} onClick={edit}><Pencil size={15}/>Edit</button>
     <button className="icon-btn bordered" aria-label={(active ? 'Archive ' : 'Restore ') + name} title={active ? 'Archive' : 'Restore'} onClick={archive}><Icon size={17}/></button>
+    {remove && <button className="icon-btn bordered reset" aria-label={'Delete ' + name} title="Delete archived record" onClick={remove}><Trash2 size={16}/></button>}
   </div>
 }
 function RecordEmpty({ filtered, clear, children }: { filtered: boolean; clear: () => void; children: ReactNode }) {
@@ -65,6 +66,16 @@ export function Hotels({ data, commit, ask }: CatalogProps) {
     action: () => commit(s => ({ ...s, hotels: s.hotels.map(old => old.id === h.id ? { ...old, active: !old.active } : old) }),
       h.active ? 'Hotel archived. You can restore it from the archived filter.' : 'Hotel restored.')
   })
+  const linkedHotel = (h: Hotel) =>
+    data.quotes.some(q => q.snapshot.draft.stays.some(stay => stay.hotelId === h.id)) ||
+    data.orders?.some(o => o.quote.draft.stays.some(stay => stay.hotelId === h.id)) ||
+    Object.values(data.drafts ?? {}).some(draft => draft?.stays.some(stay => stay.hotelId === h.id))
+  const remove = (h: Hotel) => ask({
+    title: 'Delete archived hotel?',
+    body: h.name + ' will be permanently removed from this browser’s catalog.',
+    label: 'Delete hotel', destructive: true,
+    action: () => commit(s => ({ ...s, hotels: s.hotels.filter(old => old.id !== h.id) }), 'Hotel deleted.')
+  })
   return <>
     <Heading title="Hotel records" action={<button className="btn primary" onClick={add}><Plus size={18}/>Add hotel</button>}>
       Manage accommodation and seasonal rates for Makkah and Madinah.
@@ -79,10 +90,11 @@ export function Hotels({ data, commit, ask }: CatalogProps) {
           return <tr key={h.id}>
             <td><div className="record-title"><span className="tile-icon"><Building2 size={18}/></span><div><strong>{h.name}</strong><small>{h.location || 'Location not provided'} · {h.category}</small></div></div></td>
             <td data-label="Distance"><span className="inline"><MapPin size={15}/>{money(h.distance)} m</span>{h.shuttle && <small>Shuttle available</small>}</td>
-            <td data-label="Nightly rates"><div className="rate-inline">{rooms.map((room, i) => <span key={room}><small>{room}</small><strong>{money(r.amounts[i])}</strong></span>)}</div>
+            <td data-label="Nightly rates"><div className="rate-inline">{rooms.map((room, i) => <span key={room}><small>{room}</small><strong>{money(r.amounts[i])}</strong></span>)}<span><small>Single</small><strong>{money(r.single || r.amounts[3])}</strong></span></div>
               <small>{dateText(r.from)} to {dateText(r.to)} (end excluded){h.rates.length > 1 && ' · ' + h.rates.length + ' periods'}</small></td>
             <td data-label="Status"><Status active={h.active}/></td>
-            <td><RecordActions name={h.name} active={h.active} edit={() => { setIsNew(false); setEditing(structuredClone(h)) }} archive={() => archive(h)}/></td>
+            <td><RecordActions name={h.name} active={h.active} edit={() => { setIsNew(false); setEditing(structuredClone(h)) }} archive={() => archive(h)}
+              remove={!h.active && !linkedHotel(h) ? () => remove(h) : undefined}/></td>
           </tr>
         })}</tbody>
       </table> : <RecordEmpty filtered={!!query || status !== 'active'} clear={clear}>Change your filters or add a hotel to this city.</RecordEmpty>}
@@ -128,6 +140,8 @@ function HotelEditor({ item, isNew, save, close, ask }: { item: Hotel; isNew: bo
                 amounts[j] = v
                 period(i, { amounts })
               }}/>)}
+            <Input label="Single per room (optional)" prefix="SAR" inputMode="decimal" value={r.single ?? ''}
+              hint="Uses the full Double room rate if left blank." error={errors['single' + i]} onValue={single => period(i, { single })}/>
           </div>
           {hotel.rates.length > 1 && <button type="button" className="text-link remove-rate" onClick={() => set({ rates: hotel.rates.filter(x => x.id !== r.id) })}><Trash2 size={16}/>Remove period</button>}
         </fieldset>)}
@@ -154,9 +168,9 @@ export function Services({ data, commit, ask }: CatalogProps) {
       s.active ? 'Service archived. You can restore it from the archived filter.' : 'Service restored.')
   })
   return <>
-    <Heading title="Visa & tickets" action={<button className="btn primary" onClick={() => {
+    <Heading title="Service rates" action={<button className="btn primary" onClick={() => {
       setIsNew(true); setEditing({ id: uid(), name: '', kind, amount: '', currency: kind === 'Airline' ? 'PKR' : 'SAR', basis: 'person', active: true })
-    }}><Plus size={18}/>Add service</button>}>Manage visa categories, BRN charges and airline tickets.</Heading>
+    }}><Plus size={18}/>Add service</button>}>Manage approved visa, BRN, airline ticket and transport rates.</Heading>
     <section className="panel catalog">
       <Tabs values={kinds} selected={kind} onValue={setKind} title="Service category"/>
       <CatalogTools value={query} onValue={setQuery} status={status} onStatus={setStatus} label="Search services" count={rows.length} clear={clear}/>

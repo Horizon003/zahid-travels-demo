@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Archive, ArchiveRestore, ArrowLeft, ChevronDown, Copy, Download, FileText, MessageCircle, Plus, Printer, Search, Share2, Trash2 } from 'lucide-react'
-import { dateText, demoNotice, money, rooms, type Quote, type Snapshot } from './domain'
+import { dateText, demoNotice, money, type Quote, type Snapshot } from './domain'
 import { quoteText } from './quote-text'
+import { packagesFor, type Order } from './office'
 import { Brand, Dialog, Empty, Heading, Select, Status } from './ui'
 import type { Ask, Commit, Notify } from './app'
 
@@ -21,7 +22,7 @@ export function QuoteSheet({ quote: q }: { quote: Snapshot }) {
     </div>
     <p className="quote-airline"><strong>Airline</strong><span>{q.airline}</span></p>
     <table className="quote-table"><thead><tr><th>Room category</th><th>Price per person</th></tr></thead>
-      <tbody>{rooms.map((room, i) => <tr key={room}><th scope="row">{room}</th><td>PKR {money(q.prices[i].amount)}</td></tr>)}</tbody>
+      <tbody>{packagesFor(q).map(({ name, price }) => <tr key={name}><th scope="row">{name}</th><td>PKR {money(price.amount)}</td></tr>)}</tbody>
     </table>
     <div className="quote-terms">
       <div><h3>Included</h3><p>{q.includes.join(' · ')}</p></div>
@@ -91,8 +92,8 @@ function removeQuote(q: Quote, commit: Commit, ask: Ask, after?: () => void) {
     action: () => { commit(s => ({ ...s, quotes: s.quotes.filter(item => item.id !== q.id) }), 'Quotation deleted.'); after?.() }
   })
 }
-type HistoryProps = { quotes: Quote[]; commit: Commit; ask: Ask; duplicate: (q: Quote) => void }
-export function History({ quotes, commit, ask, duplicate }: HistoryProps) {
+type HistoryProps = { quotes: Quote[]; commit: Commit; ask: Ask; duplicate: (q: Quote) => void; admin: boolean }
+export function History({ quotes, commit, ask, duplicate, admin }: HistoryProps) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('all')
   const [date, setDate] = useState('all')
@@ -131,31 +132,36 @@ export function History({ quotes, commit, ask, duplicate }: HistoryProps) {
     {action && <Dialog title={action.id + ' actions'} close={() => setAction(null)}>
       <div className="dialog-body form-stack">
         <button className="btn secondary" onClick={() => { setAction(null); duplicate(action) }}><Copy size={17}/>Duplicate into draft</button>
-        <button className="btn secondary" onClick={() => { setAction(null); archiveQuote(action, commit, ask) }}><Archive size={17}/>{action.status === 'Archived' ? 'Restore quotation' : 'Archive quotation'}</button>
-        <button className="btn secondary reset" onClick={() => { setAction(null); removeQuote(action, commit, ask) }}><Trash2 size={17}/>Delete quotation</button>
+        {admin && <button className="btn secondary" onClick={() => { setAction(null); archiveQuote(action, commit, ask) }}><Archive size={17}/>{action.status === 'Archived' ? 'Restore quotation' : 'Archive quotation'}</button>}
+        {admin && <button className="btn secondary reset" onClick={() => { setAction(null); removeQuote(action, commit, ask) }}><Trash2 size={17}/>Delete quotation</button>}
       </div>
     </Dialog>}
   </>
 }
 
-export function SavedQuote({ quotes, commit, ask, duplicate, notify }: HistoryProps & { notify: Notify }) {
+export function SavedQuote({ quotes, commit, ask, duplicate, notify, admin, orders }: HistoryProps & { notify: Notify; orders: Order[] }) {
   const { id } = useParams()
   const navigate = useNavigate()
   const q = quotes.find(item => item.id === id)
   if (!q) return <><Heading title="Quotation not found">Find another quotation in your local history.</Heading><Link className="btn secondary" to="/quotes">Browse quotations</Link></>
+  const order = orders.find(item => item.quote.id === q.id)
   return <div className="saved-quote">
     <Link className="text-link back-link no-print" to="/quotes"><ArrowLeft size={17}/>Back to saved quotes</Link>
     <Heading title={q.id} action={<Status active={q.status === 'Saved'} labels={['Saved', 'Archived']}/>}>
       {q.snapshot.customer} · {q.snapshot.totalNights} nights · Issued {dateText(q.snapshot.created.slice(0, 10))}
     </Heading>
     <div className="quote-view">
+      {q.status === 'Saved' && <section className="panel accept-quote no-print">
+        <div><h2>{order ? 'Receipt created' : 'Customer chose a package?'}</h2><p>{order ? order.id + ' · ' + order.choice : 'Select their room option and enter the booking advance.'}</p></div>
+        <Link className="btn primary" to={order ? '/orders/' + order.id : '/quotes/' + q.id + '/bill'}>{order ? 'Open receipt' : 'Choose package & bill'}</Link>
+      </section>}
       <QuoteTools quote={q.snapshot} notify={notify} saved/>
       <QuoteSheet quote={q.snapshot}/>
       <div className="quote-tools quote-management no-print">
         <button className="btn secondary" onClick={() => duplicate(q)}><Copy size={17}/>Duplicate into draft</button>
-        <button className="btn secondary" onClick={() => archiveQuote(q, commit, ask)}>{q.status === 'Saved' ? <Archive size={17}/> : <ArchiveRestore size={17}/>}
-          {q.status === 'Saved' ? 'Archive' : 'Restore'}</button>
-        <button className="btn secondary reset" onClick={() => removeQuote(q, commit, ask, () => navigate('/quotes'))}><Trash2 size={17}/>Delete</button>
+        {admin && <button className="btn secondary" onClick={() => archiveQuote(q, commit, ask)}>{q.status === 'Saved' ? <Archive size={17}/> : <ArchiveRestore size={17}/>}
+          {q.status === 'Saved' ? 'Archive' : 'Restore'}</button>}
+        {admin && !order && <button className="btn secondary reset" onClick={() => removeQuote(q, commit, ask, () => navigate('/quotes'))}><Trash2 size={17}/>Delete</button>}
       </div>
     </div>
   </div>
