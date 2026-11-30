@@ -15,12 +15,12 @@ Open [http://localhost:5173](http://localhost:5173). The demo has no accounts, c
 
 ## Try the sample workflow
 
-1. From **Dashboard**, click **Try the sample package**. The optional **Sample walkthrough** opens the same workflow with a short guide.
+1. From **Dashboard**, click **Try the sample package**. For a different starting point, choose a 10-, 14- or 20-night template, or select **Create quote** to enter your own itinerary.
 2. Review 10 nights in Makkah and 10 in Madinah, from 15 January to 4 February 2027.
 3. Continue to services. The sample uses a visa charge of SAR 575, BRNs of SAR 132, an airline ticket of PKR 175,000, 5 travellers and an exchange rate of 76 PKR per SAR.
 4. Calculate prices and confirm Sharing **PKR 273,572**, Quad **PKR 284,782**, Triple **PKR 303,465.33** and Double **PKR 340,832** per person.
 5. Review the quotation, optionally enter a sample customer name, then save and download the PDF. You can also print, copy customer text or use the system share sheet where supported.
-6. Change a hotel or the default exchange rate and reopen your saved quotation. It retains its original prices. **Duplicate into draft** makes an editable copy, and **Refresh rates** explicitly loads the latest catalog and defaults.
+6. Open a saved quote to download the PDF or open a prefilled customer message in WhatsApp. Change a hotel or the default exchange rate and reopen your saved quotation. It retains its original prices. **Duplicate into draft** makes an editable copy, and **Refresh rates** explicitly loads the latest catalog and defaults.
 7. In **Settings**, use **Reset demo** to restore the original sample data.
 
 ## Production build and static hosting
@@ -45,7 +45,7 @@ npm run test:e2e
 If Chromium is already installed, use `CHROMIUM_PATH=/path/to/chromium npm run test:e2e` in place of the installation step.
 
 - Thirteen unit tests cover fixture prices at rates 76 and 77, the PKR 10,000 ticket increase, room and group units, rounding, zero nights, invalid inputs, expired or overlapping rates, manual overrides, immutable snapshots and storage recovery.
-- Four Playwright scenarios cover the desktop and mobile workflows, search and keyboard selection, expired rates, unusual-ticket confirmation, persistence, archive and restore, duplicate and refresh, reset and direct route entry. Chromium was checked at **320, 360, 390, 768, 1024 and 1440 px**, with overflow and browser error checks.
+- Five Playwright scenarios cover the desktop and mobile workflows, search and keyboard selection, expired rates, unusual-ticket confirmation, persistence, archive and restore, duplicate and refresh, reset and direct route entry. Chromium was checked at **320, 360, 390, 768, 1024 and 1440 px**, with overflow and browser error checks.
 - Browser tests capture screenshots, a downloaded PDF and a print PDF under `test-results/`. Both sample PDFs were checked for A4 size, logo, dates, the four customer prices and the demo notice. Internal pricing inputs are absent from the exported customer documents.
 
 ## Files of interest

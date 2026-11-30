@@ -455,3 +455,59 @@ textarea { display: block; resize: vertical }
   .quote-sheet { width: auto; padding: 0; margin: 0; border: 0; box-shadow: none }
   .quote-hotels > div, .quote-table tr, .quote-terms > div { break-inside: avoid }
 }
+
+.presets { display: grid; gap: 12px; margin: 20px 0 }
+.presets header { display: grid; gap: 4px }
+.presets header p, .step-heading p { color: var(--muted); font-size: .93rem }
+.preset-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px }
+.preset {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 11px; padding: 13px; text-align: left; color: var(--brand);
+  transition: background 180ms, border-color 180ms, transform 180ms;
+}
+.preset:hover { background: var(--soft); border-color: #86ad9b; transform: translateY(-2px) }
+.preset:active { transform: translateY(1px) }
+.preset strong, .preset small { display: block }
+.preset small { color: var(--muted); margin-top: 3px }
+.preset > svg { color: var(--primary) }
+.step-heading p { margin-top: 6px; max-width: 61ch }
+.draft-options { position: relative; flex-shrink: 0 }
+.draft-options summary, .field-disclosure summary { list-style: none }
+.draft-options summary::-webkit-details-marker, .field-disclosure summary::-webkit-details-marker { display: none }
+.draft-options-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; width: 180px; z-index: 8;
+  display: grid; padding: 5px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface); box-shadow: 0 5px 18px #182b2720;
+}
+.draft-options-menu button {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px;
+  text-align: left; border: 0; background: transparent; border-radius: 6px;
+}
+.draft-options-menu button:hover { background: var(--soft) }
+.draft-save-status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem }
+.draft-save-status svg { color: var(--primary) }
+.field-disclosure { border: 1px solid var(--border); border-radius: 9px }
+.field-disclosure summary { display: flex; align-items: center; gap: 9px; padding: 10px 12px; min-height: 44px; font-weight: 630; color: var(--brand) }
+.field-disclosure summary:hover { background: var(--canvas); border-radius: 9px }
+.field-disclosure summary > svg:last-child { margin-left: auto }
+.field-disclosure[open] > summary > svg:last-child { transform: rotate(180deg) }
+.field-disclosure summary small, .summary-mini { display: block; font-weight: 490; color: var(--muted) }
+.field-disclosure .disclosure-body { padding: 12px; border-top: 1px solid var(--border) }
+.field-disclosure .disclosure-body:has(.stay-rates, .override) { display: grid; gap: 8px }
+.pricing-options summary { padding: 12px 15px }
+.pricing-options .disclosure-body { padding: 15px }
+.price-tools { align-items: center; flex-wrap: wrap }
+.price-tools p { padding: 0 }
+.price-edits { display: flex; flex-wrap: wrap; gap: 0 16px }
+.price-card .room-note { margin-bottom: 6px; line-height: 1.3 }
+.whatsapp { background: #edf6ef; border-color: #85ac90; color: #145333 }
+.whatsapp:hover { background: #dcefe1; border-color: #679875 }
+@media (max-width: 767px) {
+  .preset-grid { grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .preset { padding: 9px 11px }
+  .wizard .draft-options-menu { left: 0; right: auto }
+  .draft-save-status { font-size: .8rem; gap: 3px }
+}
+@media (max-width: 350px) {
+  .draft-save-status svg { display: none }
+}

@@ -19,17 +19,17 @@ export type Ask = (value: Confirmation) => void
 const repository = localRepository(() => localStorage)
 const nav = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { name: 'New Package', path: '/packages/new', icon: PackagePlus },
-  { name: 'Hotel Records', path: '/hotels', icon: Building2 },
+  { name: 'Create quote', path: '/packages/new', icon: PackagePlus },
+  { name: 'Hotel rates', path: '/hotels', icon: Building2 },
   { name: 'Visa & Tickets', path: '/services', icon: Ticket },
-  { name: 'Quotations', path: '/quotes', icon: FileText },
+  { name: 'Saved quotes', path: '/quotes', icon: FileText },
   { name: 'Settings', path: '/settings', icon: Settings2 }
 ]
 
 function Navigation({ close, start }: { close?: () => void; start: () => void }) {
   return <nav aria-label="Main navigation">
     <p className="nav-label">WORKSPACE</p>
-    {nav.slice(0, 5).map(({ name, path, icon: Icon }) => <NavLink to={path} key={path} end={path === '/'}
+    {[nav[0], nav[1], nav[4]].map(({ name, path, icon: Icon }) => <NavLink to={path} key={path} end={path === '/'}
       onClick={e => {
         close?.()
         if (path === '/packages/new' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
@@ -37,8 +37,10 @@ function Navigation({ close, start }: { close?: () => void; start: () => void })
           start()
         }
       }}><Icon size={19} />{name}</NavLink>)}
-    <p className="nav-label nav-separate">PREFERENCES</p>
-    <NavLink to="/settings" onClick={close}><Settings2 size={19} />Settings</NavLink>
+    <p className="nav-label nav-separate">RATES & SETTINGS</p>
+    {[nav[2], nav[3], nav[5]].map(({ name, path, icon: Icon }) =>
+      <NavLink to={path} key={path} onClick={close}><Icon size={19}/>{name}</NavLink>
+    )}
   </nav>
 }
 
@@ -97,6 +99,7 @@ export function App() {
   const openDraft = (draft: Draft) => {
     commit(s => ({ ...s, draft }))
     navigate('/packages/new')
+    window.scrollTo(0, 0)
   }
   const start = () => {
     if (!current.current.draft) openDraft(makeDraft(current.current))
@@ -112,6 +115,13 @@ export function App() {
   const sample = () => {
     setTour(false)
     replaceDraft(() => makeDraft(current.current, true), 'Open sample package')
+  }
+  const template = (nights: number) => {
+    replaceDraft(() => {
+      const draft = makeDraft(current.current, true)
+      draft.stays.forEach(stay => { stay.nights = String(nights) })
+      return draft
+    }, 'Use this template')
   }
   const duplicate = (quote: Quote) => replaceDraft(() => duplicateDraft(quote), 'Duplicate quotation')
   const page = nav.find(n => n.path === route.pathname)?.name ?? (route.pathname.startsWith('/quotes/') ? 'Quotation details' : 'Workspace')
@@ -133,8 +143,8 @@ export function App() {
       <main id="workspace" tabIndex={-1}>
         {warning && <Notice kind="warning">{warning}</Notice>}
         <Routes>
-          <Route path="/" element={<Dashboard data={data} start={start} sample={sample} tour={() => setTour(true)}/>}/>
-          <Route path="/packages/new" element={<Wizard key={data.draft?.id ?? 'new'} data={data} commit={commit} ask={setConfirm} notify={notify} start={start} sample={sample}
+          <Route path="/" element={<Dashboard data={data} start={start} sample={sample} template={template} tour={() => setTour(true)}/>}/>
+          <Route path="/packages/new" element={<Wizard key={data.draft?.id ?? 'new'} data={data} commit={commit} ask={setConfirm} notify={notify} start={start} template={template} storageWarning={!!warning}
             fresh={() => replaceDraft(() => makeDraft(current.current), 'Start fresh draft')}/>}/>
           <Route path="/hotels" element={<Hotels data={data} commit={commit} ask={setConfirm}/>}/>
           <Route path="/services" element={<Services data={data} commit={commit} ask={setConfirm}/>}/>

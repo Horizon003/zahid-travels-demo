@@ -92,6 +92,10 @@ export function focusError() {
   requestAnimationFrame(() => {
     const scope = document.querySelector('dialog[open]') ?? document
     const target = scope.querySelector<HTMLElement>('[aria-invalid="true"], [data-error-focus]')
-    target?.focus()
+    if (!target) return
+    for (let details = target.closest('details'); details; details = details.parentElement?.closest('details') ?? null) {
+      details.open = true
+    }
+    target.focus()
   })
 }

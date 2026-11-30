@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Calculator, Check, ChevronDown, ChevronsUpDown,
-  CircleDollarSign, FileText, MapPin, Plus, RefreshCw, Save, Search, Ticket, Users
+  CircleDollarSign, Ellipsis, FileText, MapPin, Plus, RefreshCw, Save, Search, Ticket, Users
 } from 'lucide-react'
 import {
   addDays, amount, calculate, cities, dateText, money, occupancy, rooms, serviceFor, snapshot, stayDetails,
@@ -14,12 +14,13 @@ import { Checkbox, Field, focusError, Heading, Input, Notice, Select } from './u
 import { QuoteSheet, QuoteTools } from './quotes'
 import { RoundingSelect, roundingLabels } from './settings'
 import type { Ask, Commit, Notify } from './app'
+import { PackagePresets } from './presets'
 
 const steps = [
-  { name: 'Hotels', icon: Building2, title: 'Select your hotels', next: 'Continue to services' },
-  { name: 'Services', icon: Ticket, title: 'Add visa, BRNs and tickets', next: 'Calculate prices' },
-  { name: 'Prices', icon: Calculator, title: 'Compare package prices', next: 'Review quotation' },
-  { name: 'Quote', icon: FileText, title: 'Review customer quotation', next: 'Save quotation' }
+  { name: 'Hotels', icon: Building2, title: 'Select your hotels', help: 'Set the arrival date and choose a hotel for each city. Enter 0 nights to skip a city.', next: 'Continue to flights & visa' },
+  { name: 'Flights', icon: Ticket, title: 'Check flights and visa', help: 'Enter the number of travellers and choose what the customer wants included.', next: 'Calculate prices' },
+  { name: 'Prices', icon: Calculator, title: 'Compare package prices', help: 'Each card shows the price per traveller. All four room choices will appear on the quote.', next: 'Review quotation' },
+  { name: 'Quote', icon: FileText, title: 'Review customer quotation', help: 'Check the customer name, dates and prices. Save the quote to download or share it.', next: 'Save quotation' }
 ]
 
 type Errors = Record<string, string>
@@ -103,7 +104,7 @@ function HotelsStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Erro
   })
   return <>
     <section className="panel form-panel">
-      <div className="panel-title"><span className="tile-icon"><CalendarDays size={19}/></span><div><h3>Travel dates</h3><p>Set your arrival date and the nights in each city.</p></div></div>
+      <div className="panel-title"><span className="tile-icon"><CalendarDays size={19}/></span><div><h3>Travel dates</h3><p>Checkout updates when you change the nights below.</p></div></div>
       <div className="form-grid">
         <Input label="Arrival date" type="date" value={d.arrival} error={errors.arrival} onValue={arrival => patch({ arrival })}/>
         <div className="computed-date"><span>Checkout date</span><strong>{dateText(addDays(d.arrival, totalNights(d)))}</strong></div>
@@ -127,20 +128,25 @@ function HotelsStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Erro
           {missingRate && <div tabIndex={-1} data-error-focus={errors['rate' + i] ? true : undefined}>
             <Notice kind="warning">No single rate covers this stay. Change dates or enter a manual demo rate.</Notice>
           </div>}
-          {amounts?.every(v => amount(v)) && <div className="stay-rates">
-            <span>{stay.override ? 'Manual demo rates' : 'Catalog rates'} · SAR per night</span>
-            <div className="rate-inline">{rooms.map((r, j) => <span key={r}><small>{r} / {j ? 'room' : 'bed'}</small><strong>{money(amounts[j])}</strong></span>)}</div>
-          </div>}
-          <Checkbox label="Use a manual demo rate" checked={stay.override} onValue={override => updateStay(i, { override, amounts: rate?.amounts ?? stay.amounts })}/>
-          {stay.override && <div className="override form-stack">
-            <Input label={city + ' override reason'} value={stay.reason} onValue={reason => updateStay(i, { reason })} error={errors['reason' + i]} maxLength={160}/>
-            <div className="form-grid">{rooms.map((room, j) => <Input key={room} label={room + (j ? ' per room per night' : ' per bed per night')} prefix="SAR" inputMode="decimal"
-              value={stay.amounts[j]} error={errors['override' + i + j]} onValue={v => {
-                const values = [...stay.amounts] as Stay['amounts']
-                values[j] = v
-                updateStay(i, { amounts: values })
-              }}/>)}</div>
-          </div>}
+          <details className="field-disclosure" open={stay.override}>
+            <summary>Hotel rate details <ChevronDown size={16}/></summary>
+            <div className="disclosure-body">
+              {amounts?.every(v => amount(v)) && <div className="stay-rates">
+                <span>{stay.override ? 'Manual demo rates' : 'Catalog rates'} · SAR per night</span>
+                <div className="rate-inline">{rooms.map((r, j) => <span key={r}><small>{r} / {j ? 'room' : 'bed'}</small><strong>{money(amounts[j])}</strong></span>)}</div>
+              </div>}
+              <Checkbox label="Use a manual demo rate" checked={stay.override} onValue={override => updateStay(i, { override, amounts: rate?.amounts ?? stay.amounts })}/>
+              {stay.override && <div className="override form-stack">
+                <Input label={city + ' override reason'} value={stay.reason} onValue={reason => updateStay(i, { reason })} error={errors['reason' + i]} maxLength={160}/>
+                <div className="form-grid">{rooms.map((room, j) => <Input key={room} label={room + (j ? ' per room per night' : ' per bed per night')} prefix="SAR" inputMode="decimal"
+                  value={stay.amounts[j]} error={errors['override' + i + j]} onValue={v => {
+                    const values = [...stay.amounts] as Stay['amounts']
+                    values[j] = v
+                    updateStay(i, { amounts: values })
+                  }}/>)}</div>
+              </div>}
+            </div>
+          </details>
         </>}
       </section>
     })}
@@ -164,12 +170,19 @@ function ServicesStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Er
   const displayTicket = ticketEdit ?? ((d.ticketManual && !amount(ticket)) || !ticket ? ticket : money(ticket))
   return <>
     <section className="panel form-panel">
-      <div className="panel-title"><span className="tile-icon"><Ticket size={19}/></span><div><h3>Visa and airline services</h3><p>Choose charges from the draft’s rate catalog.</p></div></div>
+      <div className="panel-title"><span className="tile-icon"><Users size={19}/></span><div><h3>Travellers</h3></div></div>
       <div className="form-grid">
-        <ServiceSelect label="Visa category" kind="Visa" draft={d} value={d.visaId} set={visaId => patch({ visaId })} error={errors.visa}/>
-        <ServiceSelect label="BRNs / service charges" kind="BRNs" draft={d} value={d.brnId} set={brnId => patch({ brnId })} error={errors.brns}/>
+        <Input label="Number of travellers" value={d.pax} onValue={pax => patch({ pax, ticketConfirmed: '' })} error={errors.pax} inputMode="numeric"
+          hint="Used to calculate group totals and split shared fees."/>
       </div>
-      <Checkbox label="Ticket not included" checked={d.noTicket} onValue={noTicket => patch({ noTicket, ticketConfirmed: '' })}/>
+    </section>
+    <section className="panel form-panel">
+      <div className="panel-title"><span className="tile-icon"><Ticket size={19}/></span><div><h3>Flights and visa</h3><p>Choose saved charges or leave out anything the customer already has.</p></div></div>
+      <div className="form-grid">
+        <ServiceSelect label="Visa option" kind="Visa" draft={d} value={d.visaId} set={visaId => patch({ visaId })} error={errors.visa}/>
+        <ServiceSelect label="Hotel BRN charge" kind="BRNs" draft={d} value={d.brnId} set={brnId => patch({ brnId })} error={errors.brns}/>
+      </div>
+      <Checkbox label="Leave flights out of this quote" checked={d.noTicket} onValue={noTicket => patch({ noTicket, ticketConfirmed: '' })}/>
       {!d.noTicket && <>
         <div className="form-grid">
           <ServiceSelect label="Airline" kind="Airline" draft={d} value={d.airlineId} set={airlineId => patch({ airlineId, ticketManual: false, ticket: '', ticketConfirmed: '' })} error={errors.airline}/>
@@ -185,25 +198,25 @@ function ServicesStep({ d, patch, errors }: { d: Draft; patch: Patch; errors: Er
           ? 'was confirmed for this draft.' : 'is outside the demo range of PKR 30,000 to 500,000 and requires confirmation.'}</Notice>}
       </>}
     </section>
-    <section className="panel form-panel">
-      <div className="panel-title"><span className="tile-icon"><CircleDollarSign size={19}/></span><div><h3>Pricing inputs</h3><p>Set the group size, exchange rate and optional charges.</p></div></div>
-      <div className="form-grid">
-        <Input label="Travellers (pax)" value={d.pax} onValue={pax => patch({ pax, ticketConfirmed: '' })} error={errors.pax} inputMode="numeric"/>
+    <details className="field-disclosure panel pricing-options">
+      <summary><span className="tile-icon"><CircleDollarSign size={18}/></span><span><strong>Exchange rate and extra fees</strong><small>{d.exchange || '—'} PKR per SAR · Optional changes</small></span><ChevronDown size={17}/></summary>
+      <div className="disclosure-body form-grid">
         <Input label="Exchange rate (PKR per SAR)" prefix="PKR" value={d.exchange} onValue={exchange => patch({ exchange, ticketConfirmed: '' })} error={errors.exchange} inputMode="decimal"/>
         <Input label="Transport or service fee" prefix="PKR" value={d.extras} onValue={extras => patch({ extras })} error={errors.extras} inputMode="decimal"/>
         <Select label="Fee basis" value={d.extraBasis} onValue={v => patch({ extraBasis: v as Draft['extraBasis'] })}><option value="person">Per person</option><option value="group">Per group</option></Select>
         <Input label="Internal margin per person" prefix="PKR" value={d.margin} onValue={margin => patch({ margin })} error={errors.margin} inputMode="decimal"/>
       </div>
-    </section>
+    </details>
   </>
 }
 
 function Summary({ d, prices }: { d: Draft; prices: Price[] | null }) {
   const duration = totalNights(d)
   const validRate = amount(d.exchange, .000001, 1_000_000)
+  const [expanded] = useState(() => matchMedia('(min-width: 851px)').matches)
   return <aside className="summary panel">
-    <details open>
-      <summary><span className="tile-icon"><FileText size={18}/></span><strong>Package summary</strong><ChevronDown className="summary-arrow" size={17}/></summary>
+    <details open={expanded}>
+      <summary><span className="tile-icon"><FileText size={18}/></span><span><strong>Package summary</strong><small className="summary-mini">{duration} nights · {d.pax || "—"} travellers</small></span><ChevronDown className="summary-arrow" size={17}/></summary>
       <div className="summary-body">
         <div className="summary-main"><CalendarDays size={18}/><div><strong>{duration} nights</strong><small>{dateText(d.arrival)} – {dateText(addDays(d.arrival, duration))}</small></div></div>
         {cities.map((city, i) => {
@@ -221,45 +234,46 @@ function Summary({ d, prices }: { d: Draft; prices: Price[] | null }) {
 function PricesStep({ d, prices, patch, changeStep }: { d: Draft; prices: Price[]; patch: Patch; changeStep: (i: number) => void }) {
   const mismatches = rooms.filter((_, i) => +d.pax % occupancy[i])
   return <>
-    <div className="price-tools"><p><strong>{totalNights(d)} nights</strong> · {d.pax} travellers · {d.exchange} PKR/SAR</p>
-      <RoundingSelect value={d.rounding} change={rounding => patch({ rounding })}/></div>
+    <div className="price-tools"><p><strong>{totalNights(d)} nights</strong> · {d.pax} travellers · {d.noTicket ? 'Flights excluded' : 'Flights included'}</p>
+      <div className="price-edits"><button className="text-link" onClick={() => changeStep(0)}>Edit hotels</button><button className="text-link" onClick={() => changeStep(1)}>Edit flights & visa</button></div></div>
     <div className="price-grid" aria-live="polite">
       {rooms.map((room, i) => <section className="price-card panel" key={room}>
         <div className="price-category"><span className="tile-icon"><BedDouble size={18}/></span><h3>{room}</h3></div>
+        <p className="room-note">{i === 0 ? '1 bed in a shared room' : occupancy[i] + ' people per room'}</p>
         <div className="price-value"><small>PKR</small>{money(prices[i].amount)}</div><p>Per person</p>
         <div className="group-price"><span>Group estimate</span><strong>PKR {money(prices[i].group)}</strong></div>
       </section>)}
     </div>
-    {mismatches.length > 0 && <Notice kind="warning">The group size does not divide evenly into {mismatches.join(', ')} rooms. Group estimates only multiply the per-person price and do not allocate rooms.</Notice>}
-    <section className="panel form-panel">
-      <div className="panel-title"><span className="tile-icon"><Calculator size={19}/></span><div><h3>Calculation details</h3>
-        <p>{d.noTicket ? 'Airline ticket excluded' : 'Includes ticket at PKR ' + money(ticketValue(d)) + ' per person'} · {roundingLabels[d.rounding]}</p></div></div>
-      <div className="button-row"><button className="btn secondary" onClick={() => changeStep(0)}>Edit hotel inputs</button><button className="btn secondary" onClick={() => changeStep(1)}>Edit service inputs</button></div>
-      <div className="breakdowns">{rooms.map((r, i) => <details key={r}><summary>{r} breakdown <ChevronDown size={16}/></summary>
-        <dl>{cities.map((c, j) => <div key={c}><dt>{c} accommodation per person</dt><dd>SAR {money(prices[i].staySAR[j])}</dd></div>)}
-          <div><dt>Visa and BRN charges billed in SAR</dt><dd>SAR {money(prices[i].serviceSAR)}</dd></div>
-          <div><dt>SAR conversion applied</dt><dd>{d.exchange} PKR/SAR</dd></div>
-          <div><dt>PKR services and extras per person</dt><dd>PKR {money(prices[i].pkrExtras)}</dd></div>
-          <div><dt>Airline ticket per person</dt><dd>PKR {money(prices[i].ticketPKR)}</dd></div>
-          <div><dt>Internal margin per person</dt><dd>PKR {money(prices[i].margin)}</dd></div></dl>
-      </details>)}</div>
-    </section>
+    {mismatches.length > 0 && <Notice kind="warning">Your group will not fill {mismatches.join(', ')} rooms evenly. Check the room arrangement before confirming a booking.</Notice>}
+    <details className="field-disclosure panel pricing-options">
+      <summary><span className="tile-icon"><Calculator size={18}/></span><span><strong>Calculation details</strong><small>{d.exchange} PKR/SAR · {roundingLabels[d.rounding]}</small></span><ChevronDown size={17}/></summary>
+      <div className="disclosure-body form-stack">
+        <RoundingSelect value={d.rounding} change={rounding => patch({ rounding })}/>
+        <div className="breakdowns">{rooms.map((r, i) => <details key={r}><summary>{r} breakdown <ChevronDown size={16}/></summary>
+          <dl>{cities.map((c, j) => <div key={c}><dt>{c} accommodation per person</dt><dd>SAR {money(prices[i].staySAR[j])}</dd></div>)}
+            <div><dt>Visa and BRN charges billed in SAR</dt><dd>SAR {money(prices[i].serviceSAR)}</dd></div>
+            <div><dt>SAR conversion applied</dt><dd>{d.exchange} PKR/SAR</dd></div>
+            <div><dt>PKR services and extras per person</dt><dd>PKR {money(prices[i].pkrExtras)}</dd></div>
+            <div><dt>Airline ticket per person</dt><dd>PKR {money(prices[i].ticketPKR)}</dd></div>
+            <div><dt>Internal margin per person</dt><dd>PKR {money(prices[i].margin)}</dd></div></dl>
+        </details>)}</div>
+      </div>
+    </details>
   </>
 }
 
-export function Wizard({ data, commit, ask, notify, start, sample, fresh }: {
-  data: State; commit: Commit; ask: Ask; notify: Notify; start: () => void; sample: () => void; fresh: () => void
+export function Wizard({ data, commit, ask, notify, start, template, fresh, storageWarning }: {
+  data: State; commit: Commit; ask: Ask; notify: Notify; start: () => void; template: (nights: number) => void; fresh: () => void; storageWarning: boolean
 }) {
   const navigate = useNavigate()
   const [attempt, setAttempt] = useState(false)
   const [issued] = useState(() => new Date().toISOString())
   const d = data.draft
   if (!d) return <>
-    <Heading title="New Umrah package">Start with your own itinerary or use the 20-night sample.</Heading>
-    <section className="panel form-panel start-draft"><span className="tile-icon"><Building2 size={20}/></span><h2>Choose how to start</h2>
-      <div className="button-row"><button className="btn primary" onClick={start}><Plus size={17}/>Start draft</button>
-        <button className="btn secondary" onClick={sample}>Try the sample package</button></div>
-    </section>
+    <Heading title="Create an Umrah quote" action={<button className="btn primary" onClick={start}><Plus size={17}/>Start blank quote</button>}>
+      Start with your own itinerary or choose a sample template below.
+    </Heading>
+    <PackagePresets onChoose={template}/>
   </>
   const hotelErrors = validateHotels(d)
   const serviceErrors = validateServices(d)
@@ -308,21 +322,25 @@ export function Wizard({ data, commit, ask, notify, start, sample, fresh }: {
     title: 'Refresh catalog rates?', body: 'Load current hotel and service records, plus the default exchange rate, margin and rounding. Manual hotel and ticket overrides will be kept.',
     label: 'Refresh rates', action: () => { commit(s => ({ ...s, draft: refreshDraft(s.draft!, s) }), 'Draft rates refreshed.'); setAttempt(false) }
   })
-  const draftAction = <div className="button-row draft-top-actions">
-    <button className="btn secondary" onClick={refresh}><RefreshCw size={16}/>Refresh rates</button>
-    <button className="btn secondary" onClick={fresh}><Plus size={16}/>Start fresh</button>
-  </div>
+  const draftAction = <details className="draft-options no-print">
+    <summary className="btn secondary"><Ellipsis size={17}/>Draft options</summary>
+    <div className="draft-options-menu">
+      <button onClick={() => commit(s => s, 'Draft saved on this browser.')}><Save size={16}/>Save draft</button>
+      <button onClick={refresh}><RefreshCw size={16}/>Refresh rates</button>
+      <button onClick={fresh}><Plus size={16}/>Start fresh</button>
+    </div>
+  </details>
   return <div className="wizard">
-    <Heading title="New Umrah package" action={draftAction}>
-      {d.duplicatedFrom ? 'Draft duplicated from ' + d.duplicatedFrom + '. Original rates are retained.' : 'Build your itinerary and prepare a customer quotation.'}
+    <Heading title="Create an Umrah quote" action={draftAction}>
+      {d.duplicatedFrom ? 'Based on ' + d.duplicatedFrom + ' using its original rates.' : storageWarning ? 'Draft is open for this session.' : 'Draft saves as you work on this browser.'}
     </Heading>
-    <nav className="stepper panel" aria-label="Package steps">
+    <nav className="stepper panel" aria-label="Quote steps">
       {steps.map(({ name, icon: Icon }, i) => <button className={d.step === i ? 'current' : i < d.step ? 'complete' : ''} key={name}
         disabled={i > d.reached} aria-current={d.step === i ? 'step' : undefined} onClick={() => i <= d.step ? go(i) : advance(i)}>
         <span>{i < d.step ? <Check size={17}/> : <Icon size={17}/>}</span><strong>{name}</strong>
       </button>)}
     </nav>
-    <div className="step-heading"><span className="eyebrow">STEP {d.step + 1} OF 4</span><h2 id="step-title" tabIndex={-1}>{steps[d.step].title}</h2></div>
+    <div className="step-heading"><span className="eyebrow">STEP {d.step + 1} OF 4</span><h2 id="step-title" tabIndex={-1}>{steps[d.step].title}</h2><p>{steps[d.step].help}</p></div>
     <div className={'wizard-layout' + (d.step >= 2 ? ' full-step' : '')}>
       <div className="wizard-content">
         {d.step === 0 && <HotelsStep d={d} patch={patch} errors={attempt ? hotelErrors : {}}/>}
@@ -332,12 +350,18 @@ export function Wizard({ data, commit, ask, notify, start, sample, fresh }: {
         {d.step === 3 && preview && <>
           <section className="panel form-panel no-print">
             <Input label="Customer name (optional)" value={d.customer} onValue={customer => patch({ customer })} placeholder="Sample customer" maxLength={90}/>
-            <div className="form-grid">
-              <label className="field">Additional inclusions (one per line)<textarea rows={3} value={d.inclusions} onChange={e => patch({ inclusions: e.target.value })} maxLength={450}/></label>
-              <label className="field">Exclusions (one per line)<textarea rows={3} value={d.exclusions} onChange={e => patch({ exclusions: e.target.value })} maxLength={450}/></label>
-            </div>
+            <details className="field-disclosure">
+              <summary>Edit what’s included and excluded <ChevronDown size={16}/></summary>
+              <div className="disclosure-body form-grid">
+                <label className="field">Additional inclusions (one per line)<textarea rows={3} value={d.inclusions} onChange={e => patch({ inclusions: e.target.value })} maxLength={450}/></label>
+                <label className="field">Exclusions (one per line)<textarea rows={3} value={d.exclusions} onChange={e => patch({ exclusions: e.target.value })} maxLength={450}/></label>
+              </div>
+            </details>
           </section>
-          <QuoteTools quote={preview} notify={notify}/>
+          <details className="field-disclosure panel no-print">
+            <summary>Preview tools <ChevronDown size={16}/></summary>
+            <div className="disclosure-body"><QuoteTools quote={preview} notify={notify}/></div>
+          </details>
           <QuoteSheet quote={preview}/>
         </>}
       </div>
@@ -346,7 +370,7 @@ export function Wizard({ data, commit, ask, notify, start, sample, fresh }: {
     <div className="wizard-actions no-print">
       <div className="button-row">
         {d.step > 0 && <button className="btn secondary" onClick={() => go(d.step - 1)}><ArrowLeft size={17}/>Back</button>}
-        <button className="btn secondary save-draft" onClick={() => commit(s => s, 'Draft saved on this browser.')}><Save size={16}/>Save draft</button>
+        {d.step === 0 && !storageWarning && <span className="draft-save-status"><Check size={16}/>Draft autosaved</span>}
       </div>
       <button className="btn primary" disabled={d.step === 3 && !preview}
         onClick={() => d.step === 3 ? save() : advance(d.step + 1)}>{steps[d.step].next}{d.step === 3 ? <Save size={17}/> : <ArrowRight size={17}/>}</button>

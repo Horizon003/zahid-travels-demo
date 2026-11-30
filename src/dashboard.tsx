@@ -4,6 +4,7 @@ import {
 } from 'lucide-react'
 import { dateText, money, today, type State } from './domain'
 import { Empty, Heading, Status } from './ui'
+import { PackagePresets } from './presets'
 
 function JourneyMotif() {
   return <svg className="journey-motif" viewBox="0 0 510 278" fill="none" aria-hidden="true">
@@ -24,8 +25,8 @@ function JourneyMotif() {
   </svg>
 }
 
-export function Dashboard({ data, start, sample, tour }:
-  { data: State; start: () => void; sample: () => void; tour: () => void }) {
+export function Dashboard({ data, start, sample, template, tour }:
+  { data: State; start: () => void; sample: () => void; template: (nights: number) => void; tour: () => void }) {
   const saved = data.quotes.filter(q => q.status === 'Saved')
   const stats = [
     { name: 'Makkah hotels', value: data.hotels.filter(h => h.active && h.city === 'Makkah').length, icon: Building2, sub: 'Active hotel records', to: '/hotels?city=Makkah' },
@@ -44,25 +45,18 @@ export function Dashboard({ data, start, sample, tour }:
       <JourneyMotif/>
       <div className="hero-body">
         <div className="hero-label"><Compass size={15}/> UMRAH PACKAGE BUILDER</div>
-        <h2>Build an Umrah package</h2>
-        <p>Choose hotels and services, compare four room prices, and prepare a customer quotation.</p>
+        <h2>Create an Umrah quote</h2>
+        <p>Choose hotels and flights, compare room prices, then save a quote you can send to your customer.</p>
         <div className="hero-actions">
-          <button className="btn hero-primary" onClick={start}><Plus size={18}/>{data.draft ? 'Resume package' : 'Create package'}</button>
+          <button className="btn hero-primary" onClick={start}><Plus size={18}/>{data.draft ? 'Resume quote' : 'Create quote'}</button>
           <button className="btn hero-secondary" onClick={sample}><Play size={15}/>Try the sample package</button>
         </div>
       </div>
     </section>
-    <div className="stats" aria-label="Workspace overview">
-      {stats.map(({ name, value, unit, icon: Icon, sub, to }, i) =>
-        <Link to={to} className="stat panel" key={name}>
-          <div className="stat-top"><span className={'tile-icon tone-' + i}><Icon size={20}/></span><ArrowRight size={16} className="stat-arrow"/></div>
-          <div className="stat-name">{name}</div><div className="stat-value">{value}{unit && <small>{unit}</small>}</div><div className="stat-sub">{sub}</div>
-        </Link>
-      )}
-    </div>
+    <PackagePresets onChoose={template}/>
     <div className="dashboard-lower">
       <section className="panel recent">
-        <header className="section-heading"><div><h2>Recent quotations</h2><p>Pick up where you left off.</p></div><Link className="text-link" to="/quotes">View all<ChevronRight size={15}/></Link></header>
+        <header className="section-heading"><div><h2>Recent quotes</h2><p>Open a quote to download it or reuse its details.</p></div><Link className="text-link" to="/quotes">View all<ChevronRight size={15}/></Link></header>
         {saved.length ? <div className="recent-table">
           <div className="recent-labels"><span>Quotation</span><span>Issued</span><span>Status</span><span /></div>
           {[...saved].sort((a, b) => b.snapshot.created.localeCompare(a.snapshot.created)).slice(0, 3).map(q =>
@@ -75,11 +69,19 @@ export function Dashboard({ data, start, sample, tour }:
         </div> : <Empty title="No saved quotations">Your saved packages will appear here.</Empty>}
       </section>
       <section className="panel quick">
-        <header className="section-heading"><div><h2>Quick actions</h2><p>Keep your catalogs up to date.</p></div></header>
+        <header className="section-heading"><div><h2>Rate settings</h2></div></header>
         {quick.map(({ title, sub, icon: Icon, to }) => <Link className="quick-row" to={to} key={to}>
           <span className="quick-icon"><Icon size={18}/></span><span><strong>{title}</strong><small>{sub}</small></span><ChevronRight size={17}/>
         </Link>)}
       </section>
+    </div>
+    <div className="stats" aria-label="Workspace overview">
+      {stats.map(({ name, value, unit, icon: Icon, sub, to }, i) =>
+        <Link to={to} className="stat panel" key={name}>
+          <div className="stat-top"><span className={'tile-icon tone-' + i}><Icon size={20}/></span><ArrowRight size={16} className="stat-arrow"/></div>
+          <div className="stat-name">{name}</div><div className="stat-value">{value}{unit && <small>{unit}</small>}</div><div className="stat-sub">{sub}</div>
+        </Link>
+      )}
     </div>
     <footer className="workspace-footer"><span>Sample rates are for illustration only.</span><button className="text-link" onClick={tour}>Sample walkthrough</button></footer>
   </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Archive, ArchiveRestore, ArrowLeft, Copy, Download, FileText, Plus, Printer, Search, Share2, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Copy, Download, FileText, MessageCircle, Plus, Printer, Search, Share2, Trash2 } from 'lucide-react'
 import { dateText, demoNotice, money, rooms, type Quote, type Snapshot } from './domain'
 import { quoteText } from './quote-text'
 import { Brand, Dialog, Empty, Heading, Select, Status } from './ui'
@@ -33,7 +33,7 @@ export function QuoteSheet({ quote: q }: { quote: Snapshot }) {
   </article>
 }
 
-export function QuoteTools({ quote, notify }: { quote: Snapshot; notify: Notify }) {
+export function QuoteTools({ quote, notify, saved = false }: { quote: Snapshot; notify: Notify; saved?: boolean }) {
   const [manual, setManual] = useState(false)
   const [busy, setBusy] = useState(false)
   const copy = async () => {
@@ -52,7 +52,9 @@ export function QuoteTools({ quote, notify }: { quote: Snapshot; notify: Notify 
     finally { setBusy(false) }
   }
   return <div className="quote-tools no-print">
-    <button className="btn secondary" onClick={download} disabled={busy}><Download size={17}/>{busy ? 'Preparing PDF…' : 'Download PDF'}</button>
+    <button className={'btn ' + (saved ? 'primary' : 'secondary')} onClick={download} disabled={busy}><Download size={17}/>{busy ? 'Preparing PDF…' : 'Download PDF'}</button>
+    {saved && <a className="btn whatsapp" href={'https://wa.me/?text=' + encodeURIComponent(quoteText(quote))}
+      target="_blank" rel="noopener noreferrer"><MessageCircle size={17}/>Open WhatsApp</a>}
     <button className="btn secondary" onClick={() => window.print()}><Printer size={17}/>Print</button>
     <button className="btn secondary" onClick={copy}><Copy size={17}/>Copy text</button>
     <button className="btn secondary" onClick={share}><Share2 size={17}/>Share</button>
@@ -96,7 +98,7 @@ export function History({ quotes, commit, ask, duplicate }: HistoryProps) {
   const months = [...new Set(quotes.map(q => q.snapshot.created.slice(0, 7)))].sort().reverse()
   const clear = () => { setQuery(''); setStatus('all'); setDate('all'); setSort('new') }
   return <>
-    <Heading title="Quotations" action={<Link className="btn primary" to="/packages/new"><Plus size={18}/>Create package</Link>}>Find, reopen and reuse your saved customer quotations.</Heading>
+    <Heading title="Saved quotes" action={<Link className="btn primary" to="/packages/new"><Plus size={18}/>Create quote</Link>}>Search by customer name or quote number. Open a quote to share it or start a copy.</Heading>
     <section className="panel catalog">
       <div className="catalog-tools history-tools">
         <label className="search"><Search size={18}/><input type="search" aria-label="Search quotations" placeholder="Search by name or quote ID" value={query} onChange={e => setQuery(e.target.value)}/></label>
@@ -135,12 +137,14 @@ export function SavedQuote({ quotes, commit, ask, duplicate, notify }: HistoryPr
   if (!q) return <><Heading title="Quotation not found">Find another quotation in your local history.</Heading><Link className="btn secondary" to="/quotes">Browse quotations</Link></>
   return <div className="saved-quote">
     <Link className="text-link back-link no-print" to="/quotes"><ArrowLeft size={17}/>Back to quotations</Link>
-    <Heading title={q.id} action={<Status active={q.status === 'Saved'} labels={['Saved', 'Archived']}/>}>Saved customer quotation</Heading>
+    <Heading title={q.id} action={<Status active={q.status === 'Saved'} labels={['Saved', 'Archived']}/>}>
+      {q.snapshot.customer} · {q.snapshot.totalNights} nights · Issued {dateText(q.snapshot.created.slice(0, 10))}
+    </Heading>
     <div className="quote-view">
-      <QuoteTools quote={q.snapshot} notify={notify}/>
+      <QuoteTools quote={q.snapshot} notify={notify} saved/>
       <QuoteSheet quote={q.snapshot}/>
       <div className="quote-tools quote-management no-print">
-        <button className="btn primary" onClick={() => duplicate(q)}><Copy size={17}/>Duplicate into draft</button>
+        <button className="btn secondary" onClick={() => duplicate(q)}><Copy size={17}/>Duplicate into draft</button>
         <button className="btn secondary" onClick={() => archiveQuote(q, commit, ask)}>{q.status === 'Saved' ? <Archive size={17}/> : <ArchiveRestore size={17}/>}
           {q.status === 'Saved' ? 'Archive' : 'Restore'}</button>
         <button className="btn secondary reset" onClick={() => removeQuote(q, commit, ask, () => navigate('/quotes'))}><Trash2 size={17}/>Delete</button>
